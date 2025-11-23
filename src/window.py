@@ -3,23 +3,18 @@
 """
 Defines the main application window and high-level UI structure.
 """
-from PySide6.QtWidgets import (
-    QMainWindow, 
-    QWidget, 
-    QVBoxLayout, 
-    QTabWidget, 
-    QLabel
-)
 from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QLabel, QMainWindow, QTabWidget, QVBoxLayout, QWidget
+
 
 class QRStudioWindow(QMainWindow):
     """
-    The main window for QR Studio. 
+    The main window for QR Studio.
     Orchestrates the primary tabs: Generator and Reader.
     """
     def __init__(self):
         super().__init__()
-        
+
         # Window Setup
         self.setWindowTitle("QR Studio")
         self.resize(800, 600) # Slightly larger default size
@@ -28,7 +23,7 @@ class QRStudioWindow(QMainWindow):
         central_widget = QWidget()
         self.setCentralWidget(central_widget)
         main_layout = QVBoxLayout(central_widget)
-        
+
         # Initialize the Tab Widget
         self.tabs = QTabWidget()
         main_layout.addWidget(self.tabs)
@@ -47,12 +42,12 @@ class QRStudioWindow(QMainWindow):
         """
         tab = QWidget()
         layout = QVBoxLayout(tab)
-        
+
         # Placeholder content
         label = QLabel("QR Generator Module (Coming Soon)")
         label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(label)
-        
+
         self.tabs.addTab(tab, "Generate QR")
 
     def init_reader_tab(self):
@@ -62,10 +57,10 @@ class QRStudioWindow(QMainWindow):
         """
         tab = QWidget()
         layout = QVBoxLayout(tab)
-        
+
         # Placeholder content
         label = QLabel("QR Reader/Camera Module (Coming Soon)")
         label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(label)
-        
+
         self.tabs.addTab(tab, "Read QR")

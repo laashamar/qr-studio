@@ -3,12 +3,13 @@
 """
 Sanity tests to verify project structure and dependencies.
 """
-import pytest
 import cv2
 import segno
 from PySide6.QtWidgets import QMainWindow
+
 # Updated import path: Directly from window.py
 from src.window import QRStudioWindow
+
 
 def test_dependencies_importable():
     """
@@ -26,7 +27,7 @@ def test_window_creation(qtbot):
 
     assert window.windowTitle() == "QR Studio"
     assert isinstance(window, QMainWindow)
-    
+
     # Verify that we actually have 2 tabs created
     assert window.tabs.count() == 2
     assert window.tabs.tabText(0) == "Generate QR"
