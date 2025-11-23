@@ -29,7 +29,7 @@ The scanning module leverages **OpenCV** to transform standard webcams into resp
 * **QR Generation:** Segno (Modern, pure-Python, SVG support)
 * **Computer Vision:** OpenCV (opencv-python)
 * **Dependency Management:** Poetry
-* **Quality Assurance:** Pytest, Ruff, Black
+* **Quality Assurance:** Pytest, Ruff, Black, Pre-commit
 
 ## **🚀 Installation & Setup**
 
@@ -42,49 +42,61 @@ This project uses **Poetry** for dependency management to ensure a reproducible 
 
 ### **Steps**
 
-   1. **Clone the repository:**
-    ```bash
-    git clone [https://github.com/laashamar/qr-studio.git](https://github.com/laashamar/qr-studio.git)
-    ```
+1. **Clone the repository:**
+
+```bash
+git clone https://github.com/laashamar/qr-studio.git
    cd qr-studio
 
-   2. **Install dependencies:**
+2. **Install dependencies (including dev tools):**
    poetry install
 
-   3. **Run the application:**
+3. Install Git Hooks (Pre-commit):
+   This ensures code quality checks run automatically before every commit.
+   poetry run pre-commit install
+
+4. **Run the application:**
    poetry run python src/main.py
 
 ## **🧪 Development Workflow**
 
-We enforce strict code quality standards. Ensure you run the test suite and linters before committing changes.
+We enforce strict code quality standards. The CI pipeline will fail if these standards are not met.
+
+### **Automated Checks (Pre-commit)**
+
+Linting and formatting happen automatically when you commit. To run them manually:
+
+poetry run pre-commit run \--all-files
 
 ### **Running Tests**
 
-Execute the test suite with coverage report (target: \>80% coverage):
+The test suite is organized into layers.
+
+**Run All Tests (with coverage):**
 
 poetry run pytest
 
-### **Code Formatting & Linting**
+**Run Specific Layers:**
 
-The project uses **Ruff** for linting and **Black** for formatting.
-
-\# Format code
-poetry run black .
-
-\# Lint code
-poetry run ruff check .
+poetry run pytest tests/unit
+poetry run pytest tests/integration
+poetry run pytest tests/e2e
 
 ## **📂 Project Structure**
 
 qr-studio/
+├── .github/
+│   └── workflows/       \# CI/CD pipelines (GitHub Actions)
 ├── src/
 │   ├── \_\_init\_\_.py
 │   ├── main.py          \# Application entry point (Bootstrapping)
 │   ├── window.py        \# Main GUI definition and layout
-│   └── ...              \# Core logic modules (Generator/Reader)
+│   └── generator.py     \# QR Generation Logic & UI
 ├── tests/
-│   ├── \_\_init\_\_.py
-│   └── test\_sanity.py   \# Basic environment and GUI tests
+│   ├── unit/            \# Isolated unit tests
+│   ├── integration/     \# Component integration tests
+│   └── e2e/             \# End-to-End / System tests
+├── .pre-commit-config.yaml \# Git hooks configuration
 ├── pyproject.toml       \# Poetry configuration and dependency lock
 └── README.md            \# Project documentation
 

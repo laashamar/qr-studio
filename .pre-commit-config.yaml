@@ -1,0 +1,24 @@
+# .pre-commit-config.yaml
+# Automated hooks to enforce code quality before commits.
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.6.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-added-large-files
+
+  - repo: https://github.com/psf/black
+    rev: 24.4.2  # Matches the major version in pyproject.toml
+    hooks:
+      - id: black
+        language_version: python3.12
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    # Ruff version pinning ensures consistency with local dev environment
+    rev: v0.4.4
+    hooks:
+      - id: ruff
+        args: [--fix]
