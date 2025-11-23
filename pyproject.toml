@@ -1,0 +1,68 @@
+# pyproject.toml
+
+[tool.poetry]
+name = "qr-studio"
+version = "0.1.0"
+description = "A modern hybrid QR generator and reader application."
+authors = ["Your Name <your.email@example.com>"]
+readme = "README.md"
+packages = [{include = "src"}]
+
+[tool.poetry.dependencies]
+# Python constraint: Kept strictly below 3.15 based on known PySide6 binary availability
+python = ">=3.12,<3.15"
+# Updated to latest 2025 stable releases
+PySide6 = "^6.10.1"
+segno = "^1.6.6"
+opencv-python = "^4.12.0"
+# NumPy 2.x is the new standard in 2025. 
+# Most libs (OpenCV/Pandas) have adapted by now.
+numpy = "^2.1.0"
+
+[tool.poetry.group.dev.dependencies]
+# Testing Frameworks - Updated to next major versions
+pytest = "^9.0.1"
+pytest-qt = "^4.5.0"
+pytest-cov = "^7.0.0"
+pytest-html = "^4.1.1"
+# Linters & Formatters
+ruff = "^0.14.6"
+black = "^25.11.0"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"
+
+# --- Tool Configurations ---
+
+[tool.black]
+line-length = 88
+target-version = ["py312"]
+
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["F", "E", "W", "I"]
+ignore = []
+
+[tool.pytest.ini_options]
+minversion = "6.0"
+addopts = "-v --html=report.html --self-contained-html --cov=src --cov-report=term-missing"
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.coverage.run]
+source = ["src"]
+omit = ["tests/*", "*/__init__.py"]
+
+[tool.coverage.report]
+exclude_lines = [
+    "pragma: no cover",
+    "def __repr__",
+    "if __name__ == .__main__.:",
+    "raise NotImplementedError",
+    "pass",
+]
+fail_under = 80
