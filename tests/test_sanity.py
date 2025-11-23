@@ -1,4 +1,4 @@
-#test_sanity.py
+# test_sanity.py
 
 """
 Sanity tests to verify project structure and dependencies.
@@ -17,6 +17,7 @@ def test_dependencies_importable():
     """
     assert cv2.__version__ is not None
     assert segno.__version__ is not None
+
 
 def test_window_creation(qtbot):
     """

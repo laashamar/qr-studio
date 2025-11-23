@@ -12,12 +12,13 @@ class QRStudioWindow(QMainWindow):
     The main window for QR Studio.
     Orchestrates the primary tabs: Generator and Reader.
     """
+
     def __init__(self):
         super().__init__()
 
         # Window Setup
         self.setWindowTitle("QR Studio")
-        self.resize(800, 600) # Slightly larger default size
+        self.resize(800, 600)  # Slightly larger default size
 
         # Main Layout Container
         central_widget = QWidget()
