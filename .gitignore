@@ -45,5 +45,8 @@ Thumbs.db
 ehthumbs.db
 Desktop.ini
 
+# Local folders
+.resources
+
 # Mac (if shared with Mac users)
 .DS_Store
