@@ -42,7 +42,7 @@ This project uses **Poetry** for dependency management to ensure a reproducible 
 
 ### **Steps**
 
-1. **Clone the repository:**
+1. **Clone the [repository](https://github.com/laashamar/qr-studio.git):**
 
 ```bash
 git clone https://github.com/laashamar/qr-studio.git
@@ -102,4 +102,4 @@ qr-studio/
 
 ## **📄 License**
 
-This project is licensed under the MIT License \- see the [LICENSE](https://www.google.com/search?q=LICENSE) file for details.
+This project is licensed under the MIT License \- see the [LICENSE.md](https://github.com/laashamar/qr-studio/blob/main/LICENSE.md) file for details.
