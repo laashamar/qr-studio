@@ -49,13 +49,16 @@ ignore = []
 
 [tool.pytest.ini_options]
 minversion = "6.0"
-addopts = "-v --html=report.html --self-contained-html --cov=src --cov-report=term-missing"
+# Added --self-contained-html to make the report portable (CSS/JS embedded)
+# Added --cov-report=html to generate coverage details (though separate from pytest-html)
+addopts = "-v --html=report.html --self-contained-html --cov=src --cov-report=term-missing --cov-report=html"
 testpaths = ["tests"]
 pythonpath = ["src"]
 
 [tool.coverage.run]
 source = ["src"]
-omit = ["tests/*", "*/__init__.py"]
+# Exclude tests, inits, AND main.py from coverage
+omit = ["tests/*", "*/__init__.py", "src/main.py"]
 
 [tool.coverage.report]
 exclude_lines = [

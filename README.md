@@ -6,10 +6,11 @@
 
 ## **🌟 Key Features**
 
-### **1\. The Generator (High Fidelity)**
+### **1\. The Generator (High Fidelity & Async)**
 
-Powered by the **Segno** library, the generator module prioritizes mathematical precision.
+Powered by the **Segno** library, the generator module prioritizes mathematical precision and responsiveness.
 
+* **Asynchronous Architecture:** Uses QThreadPool and QRunnable to ensure the UI never freezes during generation or file saving.
 * **Vector Output:** Generates scalable SVG files perfect for professional print and high-DPI displays.
 * **Customization:** Granular control over error correction levels (L, M, Q, H), colors, and borders.
 * **Versatile Inputs:** Supports plain text, URLs, Wi-Fi credentials, and vCard data.
@@ -18,7 +19,7 @@ Powered by the **Segno** library, the generator module prioritizes mathematical 
 
 The scanning module leverages **OpenCV** to transform standard webcams into responsive barcode scanners.
 
-* **Non-Blocking UI:** Utilizes a multi-threaded architecture (QThread) to process video streams without freezing the interface.
+* **Non-Blocking UI:** Utilizes a multi-threaded architecture to process video streams.
 * **Visual Feedback:** Detects QR codes in real-time and renders bounding boxes directly on the video feed.
 * **Hybrid Input:** Supports scanning from live video or static image files.
 
@@ -42,10 +43,8 @@ This project uses **Poetry** for dependency management to ensure a reproducible 
 
 ### **Steps**
 
-1. **Clone the [repository](https://github.com/laashamar/qr-studio.git):**
-
-```bash
-git clone https://github.com/laashamar/qr-studio.git
+1. **Clone the repository:**
+   git clone \[<https://github.com/laashamar/qr-studio.git\>](<https://github.com/laashamar/qr-studio.git>)
    cd qr-studio
 
 2. **Install dependencies (including dev tools):**
@@ -70,36 +69,40 @@ poetry run pre-commit run \--all-files
 
 ### **Running Tests**
 
-The test suite is organized into layers.
+The test suite is configured to automatically generate HTML reports, rotate old logs, and open the latest report in your browser.
 
-**Run All Tests (with coverage):**
+**Run All Tests (with coverage & auto-report):**
 
 poetry run pytest
+
+Reports are stored in %LOCALAPPDATA%/QR-Studio.
 
 **Run Specific Layers:**
 
 poetry run pytest tests/unit
 poetry run pytest tests/integration
-poetry run pytest tests/e2e
 
 ## **📂 Project Structure**
 
 qr-studio/
 ├── .github/
-│   └── workflows/       \# CI/CD pipelines (GitHub Actions)
+│   └── workflows/          \# CI/CD pipelines (GitHub Actions)
 ├── src/
 │   ├── \_\_init\_\_.py
-│   ├── main.py          \# Application entry point (Bootstrapping)
-│   ├── window.py        \# Main GUI definition and layout
-│   └── generator.py     \# QR Generation Logic & UI
+│   ├── main.py             \# Application entry point (Bootstrapping)
+│   ├── window.py           \# Main GUI definition and layout
+│   ├── generator.py        \# QR Generation UI (View)
+│   ├── workers.py          \# Async Logic & I/O (Controller/Model)
+│   └── config.py           \# Configuration Constants
 ├── tests/
-│   ├── unit/            \# Isolated unit tests
-│   ├── integration/     \# Component integration tests
-│   └── e2e/             \# End-to-End / System tests
+│   ├── conftest.py         \# Pytest hooks (Report rotation/Auto-open)
+│   ├── unit/               \# Isolated unit tests
+│   ├── integration/        \# Component integration tests
+│   └── e2e/                \# End-to-End / System tests
 ├── .pre-commit-config.yaml \# Git hooks configuration
-├── pyproject.toml       \# Poetry configuration and dependency lock
-└── README.md            \# Project documentation
+├── pyproject.toml          \# Poetry configuration and dependency lock
+└── README.md               \# Project documentation
 
 ## **📄 License**
 
-This project is licensed under the MIT License \- see the [LICENSE.md](https://github.com/laashamar/qr-studio/blob/main/LICENSE.md) file for details.
+This project is licensed under the MIT License \- see the [LICENSE.md](http://docs.google.com/LICENSE.md) file for details.

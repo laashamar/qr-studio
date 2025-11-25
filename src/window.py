@@ -3,8 +3,11 @@
 """
 Defines the main application window and high-level UI structure.
 """
+
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QLabel, QMainWindow, QTabWidget, QVBoxLayout, QWidget
+
+from src.generator import GeneratorTab
 
 
 class QRStudioWindow(QMainWindow):
@@ -29,7 +32,7 @@ class QRStudioWindow(QMainWindow):
         self.tabs = QTabWidget()
         main_layout.addWidget(self.tabs)
 
-        # Add the specific tabs (Placeholders for now)
+        # Add the specific tabs
         self.init_generator_tab()
         self.init_reader_tab()
 
@@ -39,22 +42,14 @@ class QRStudioWindow(QMainWindow):
     def init_generator_tab(self):
         """
         Initializes the QR Generator tab.
-        Currently a placeholder.
         """
-        tab = QWidget()
-        layout = QVBoxLayout(tab)
-
-        # Placeholder content
-        label = QLabel("QR Generator Module (Coming Soon)")
-        label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        layout.addWidget(label)
-
-        self.tabs.addTab(tab, "Generate QR")
+        self.generator_tab = GeneratorTab()
+        self.tabs.addTab(self.generator_tab, "Generate QR")
 
     def init_reader_tab(self):
         """
         Initializes the QR Reader/Camera tab.
-        Currently a placeholder.
+        Currently a placeholder until the reader module is implemented.
         """
         tab = QWidget()
         layout = QVBoxLayout(tab)
