@@ -1,14 +1,15 @@
+# src/generator.py
+
 """
-src/generator.py
-Handles the QR Code generation logic and UI.
-Uses the 'segno' library to generate high-quality QR codes.
+UI Module for the QR Generator tab.
+Responsible only for UI layout and user interaction.
+Delegates logic to background workers and retrieves constants from config.
 """
 
-import io
 from typing import Optional
 
 import segno
-from PySide6.QtCore import Qt, Slot
+from PySide6.QtCore import Qt, QThreadPool, Slot
 from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import (
     QComboBox,
@@ -25,19 +26,24 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from src import config
+from src.workers import QRGeneratorWorker, QRSaverWorker
+
 
 class GeneratorTab(QWidget):
     """
     A self-contained widget for configuring, previewing, and saving QR codes.
+    Strictly handles UI concerns; logic is offloaded to workers.
     """
 
     def __init__(self):
         super().__init__()
         self.current_qr: Optional[segno.QRCode] = None
+        self.threadpool = QThreadPool()
         self.init_ui()
 
     def init_ui(self):
-        """Setup the user interface layout."""
+        """Setup the user interface layout using config constants."""
         main_layout = QHBoxLayout(self)
 
         # --- Left Column: Configuration ---
@@ -50,7 +56,7 @@ class GeneratorTab(QWidget):
         input_form = QFormLayout(input_group)
         self.text_input = QLineEdit()
         self.text_input.setPlaceholderText("Enter URL or text...")
-        self.text_input.textChanged.connect(self.refresh_preview)
+        self.text_input.textChanged.connect(self.schedule_preview_refresh)
         input_form.addRow("Data:", self.text_input)
         config_layout.addWidget(input_group)
 
@@ -60,23 +66,24 @@ class GeneratorTab(QWidget):
 
         # Error Correction Level
         self.error_combo = QComboBox()
-        self.error_combo.addItems(["L (Low)", "M (Medium)", "Q (Quartile)", "H (High)"])
-        self.error_combo.setCurrentIndex(1)  # Default to Medium
-        self.error_combo.currentIndexChanged.connect(self.refresh_preview)
+        # Load items from config keys
+        self.error_combo.addItems(list(config.QR_ERROR_LEVELS.keys()))
+        self.error_combo.setCurrentIndex(config.DEFAULT_ERROR_LEVEL_INDEX)
+        self.error_combo.currentIndexChanged.connect(self.schedule_preview_refresh)
         settings_form.addRow("Error Correction:", self.error_combo)
 
         # Scale (Pixel size)
         self.scale_spin = QSpinBox()
-        self.scale_spin.setRange(1, 50)
-        self.scale_spin.setValue(10)
-        self.scale_spin.valueChanged.connect(self.refresh_preview)
+        self.scale_spin.setRange(config.QR_SCALE_MIN, config.QR_SCALE_MAX)
+        self.scale_spin.setValue(config.QR_SCALE_DEFAULT)
+        self.scale_spin.valueChanged.connect(self.schedule_preview_refresh)
         settings_form.addRow("Scale:", self.scale_spin)
 
         # Border (Quiet Zone)
         self.border_spin = QSpinBox()
-        self.border_spin.setRange(0, 20)
-        self.border_spin.setValue(4)
-        self.border_spin.valueChanged.connect(self.refresh_preview)
+        self.border_spin.setRange(config.QR_BORDER_MIN, config.QR_BORDER_MAX)
+        self.border_spin.setValue(config.QR_BORDER_DEFAULT)
+        self.border_spin.valueChanged.connect(self.schedule_preview_refresh)
         settings_form.addRow("Border:", self.border_spin)
 
         config_layout.addWidget(settings_group)
@@ -106,8 +113,8 @@ class GeneratorTab(QWidget):
         main_layout.addWidget(preview_panel, stretch=2)
 
     @Slot()
-    def refresh_preview(self):
-        """Generates the QR code in memory and updates the preview label."""
+    def schedule_preview_refresh(self):
+        """Prepares parameters and starts the async worker to generate the QR code."""
         content = self.text_input.text().strip()
 
         if not content:
@@ -117,68 +124,80 @@ class GeneratorTab(QWidget):
             self.btn_save.setEnabled(False)
             return
 
-        try:
-            # Map combo index to error level char
-            error_map = {0: "L", 1: "M", 2: "Q", 3: "H"}
-            error_level = error_map[self.error_combo.currentIndex()]
+        # Retrieve settings from UI
+        selected_label = self.error_combo.currentText()
+        error_level = config.QR_ERROR_LEVELS.get(selected_label, "M")
+        scale = self.scale_spin.value()
+        border = self.border_spin.value()
 
-            # Generate using Segno
-            self.current_qr = segno.make(content, error=error_level)
+        # Offload logic to worker
+        worker = QRGeneratorWorker(content, error_level, scale, border)
+        worker.signals.result.connect(self.handle_generation_result)
+        worker.signals.error.connect(self.handle_worker_error)
+        self.threadpool.start(worker)
 
-            # Render to a memory buffer (byte stream) as PNG for display
-            buff = io.BytesIO()
-            self.current_qr.save(
-                buff,
-                kind="png",
-                scale=self.scale_spin.value(),
-                border=self.border_spin.value(),
-                dark="black",
-                light="white",
+    @Slot(object)
+    def handle_generation_result(self, result):
+        """
+        Handles the successful generation of a QR code.
+        Updates the UI with the rendered image and stores the segno object.
+        """
+        png_data, qr_object = result
+        self.current_qr = qr_object
+
+        # Convert bytes to QImage -> QPixmap
+        qimg = QImage.fromData(png_data)
+        pixmap = QPixmap.fromImage(qimg)
+
+        # Scale pixmap to fit label if too large, keeping aspect ratio
+        if (
+            pixmap.width() > self.lbl_preview.width()
+            or pixmap.height() > self.lbl_preview.height()
+        ):
+            pixmap = pixmap.scaled(
+                self.lbl_preview.size(),
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
             )
-            buff.seek(0)
 
-            # Convert bytes to QImage -> QPixmap
-            qimg = QImage.fromData(buff.getvalue())
-            pixmap = QPixmap.fromImage(qimg)
+        self.lbl_preview.setPixmap(pixmap)
+        self.lbl_preview.setText("")
+        self.btn_save.setEnabled(True)
 
-            # Scale pixmap to fit label if too large, keeping aspect ratio
-            if (
-                pixmap.width() > self.lbl_preview.width()
-                or pixmap.height() > self.lbl_preview.height()
-            ):
-                pixmap = pixmap.scaled(
-                    self.lbl_preview.size(),
-                    Qt.AspectRatioMode.KeepAspectRatio,
-                    Qt.TransformationMode.SmoothTransformation,
-                )
-
-            self.lbl_preview.setPixmap(pixmap)
-            self.lbl_preview.setText("")  # Clear text
-            self.btn_save.setEnabled(True)
-
-        except Exception as e:
-            self.lbl_preview.setText(f"Error: {str(e)}")
+    @Slot(tuple)
+    def handle_worker_error(self, error_info):
+        """Handles errors from background workers."""
+        _, value, _ = error_info
+        self.lbl_preview.setText(f"Error: {value}")
 
     @Slot()
     def save_qr(self):
-        """Opens a file dialog to save the generated QR code."""
+        """Initiates the async saving process."""
         if not self.current_qr:
             return
 
         file_path, _ = QFileDialog.getSaveFileName(
             self,
             "Save QR Code",
-            "qr_code.svg",
-            "SVG Image (*.svg);;PNG Image (*.png);;PDF Document (*.pdf)",
+            config.DEFAULT_SAVE_FILENAME,
+            config.FILE_DIALOG_FILTER,
         )
 
         if file_path:
-            try:
-                # Determine format from extension, default to svg
-                scale = self.scale_spin.value()
-                border = self.border_spin.value()
+            scale = self.scale_spin.value()
+            border = self.border_spin.value()
 
-                self.current_qr.save(file_path, scale=scale, border=border)
-                QMessageBox.information(self, "Success", f"Saved to {file_path}")
-            except Exception as e:
-                QMessageBox.critical(self, "Error", f"Failed to save file:\n{str(e)}")
+            # Disable button to prevent double-save
+            self.btn_save.setEnabled(False)
+
+            worker = QRSaverWorker(self.current_qr, file_path, scale, border)
+            worker.signals.result.connect(self.handle_save_success)
+            worker.signals.error.connect(self.handle_worker_error)
+            # Ensure button is re-enabled on finish
+            worker.signals.finished.connect(lambda: self.btn_save.setEnabled(True))
+            self.threadpool.start(worker)
+
+    @Slot(object)
+    def handle_save_success(self, file_path):
+        """Notifies the user that the file was saved successfully."""
+        QMessageBox.information(self, "Success", f"Saved to {file_path}")
