@@ -93,6 +93,7 @@ qr-studio/
 │   ├── window.py           \# Main GUI definition and layout
 │   ├── generator.py        \# QR Generation UI (View)
 │   ├── workers.py          \# Async Logic & I/O (Controller/Model)
+│   ├── reader.py           \# QR Reader UI & Camera Logic
 │   └── config.py           \# Configuration Constants
 ├── tests/
 │   ├── conftest.py         \# Pytest hooks (Report rotation/Auto-open)
