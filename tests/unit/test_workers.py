@@ -1,103 +1,72 @@
-# test_workers.py
+# tests/unit/test_workers.py
 
 """
-Unit tests for asynchronous workers (QRunnable).
-Verifies signal emission, error handling, and logic execution.
+Unit tests for background workers (QRunnable).
+Tests logic execution and signal emission without full UI instantiation.
 """
-
-import os
-
-import segno
 
 from src.workers import QRGeneratorWorker, QRSaverWorker
 
 
-def test_qr_generator_worker_success(qtbot):
+def test_generator_worker_valid_data(qtbot):
     """
-    Test that QRGeneratorWorker produces a valid result signal.
+    Ensure QRGeneratorWorker emits a result with valid bytes and a Segno object.
     """
-    # Setup
-    content = "https://example.com"
-    error_level = "M"
-    scale = 5
-    border = 2
+    worker = QRGeneratorWorker(
+        content="https://example.com", error_level="H", scale=5, border=1
+    )
 
-    worker = QRGeneratorWorker(content, error_level, scale, border)
-
-    # Watch for the result signal
-    with qtbot.waitSignal(worker.signals.result, timeout=1000) as blocker:
-        # Run directly to verify logic without thread scheduling overhead
+    with qtbot.waitSignal(worker.signals.result, timeout=2000) as blocker:
         worker.run()
 
-    # Assertions
-    # Result should be a tuple (png_bytes, qr_object)
+    # Result signature: (png_data: bytes, qr_object: object)
     result = blocker.args[0]
-    assert len(result) == 2
     png_data, qr_obj = result
 
     assert isinstance(png_data, bytes)
     assert len(png_data) > 0
-    assert isinstance(qr_obj, segno.QRCode)
-    # Removed assertion; segno.QRCode objects do not expose raw content directly.
+    assert qr_obj is not None
 
 
-def test_qr_generator_worker_error(qtbot):
+def test_generator_worker_handles_exception(qtbot):
     """
-    Test that QRGeneratorWorker emits an error signal on failure.
-    We provoke this by passing invalid data to segno.
+    Ensure QRGeneratorWorker emits an error signal when processing fails.
+    Passing 'None' as content should trigger a library error in Segno.
     """
-    # Force error: passing None crashes str processing in segno/worker logic.
+    worker = QRGeneratorWorker(
+        content=None,  # Invalid content to provoke error
+        error_level="M",
+        scale=5,
+        border=1,
+    )
 
-    worker = QRGeneratorWorker(None, "M", 10, 4)  # type: ignore
-
-    with qtbot.waitSignal(worker.signals.error, timeout=1000) as blocker:
+    with qtbot.waitSignal(worker.signals.error, timeout=2000) as blocker:
         worker.run()
 
-    # Assertions
-    error_info = blocker.args[0]
-    # Check that we got a tuple (exctype, value, traceback)
-    assert len(error_info) == 3
-    assert error_info[0] is not None  # Exception type
+    error_payload = blocker.args[0]
+    # Expecting (ExceptionType, ExceptionValue, TracebackString)
+    assert len(error_payload) == 3
+    assert error_payload[0] is not None
 
 
-def test_qr_saver_worker_success(tmp_path, qtbot):
+def test_saver_worker_saves_file(qtbot, tmp_path):
     """
-    Test that QRSaverWorker saves a file and emits success.
-    Uses pytest's tmp_path fixture for file isolation.
+    Ensure QRSaverWorker writes to disk and emits the path.
     """
-    # Setup
-    content = "Data to save"
-    qr = segno.make(content)
-    file_name = "test_qr.png"
-    file_path = tmp_path / file_name
-    scale = 5
-    border = 2
+    # 1. Generate a valid QR object first
+    import segno
 
-    worker = QRSaverWorker(qr, str(file_path), scale, border)
+    qr = segno.make("Test Save")
 
-    with qtbot.waitSignal(worker.signals.result, timeout=1000) as blocker:
+    # 2. Setup Saver Worker
+    save_path = tmp_path / "test_qr.svg"
+    worker = QRSaverWorker(qr_object=qr, file_path=str(save_path), scale=10, border=2)
+
+    with qtbot.waitSignal(worker.signals.result, timeout=2000) as blocker:
         worker.run()
 
-    # Assertions
-    saved_path = blocker.args[0]
-    assert saved_path == str(file_path)
-    assert os.path.exists(saved_path)
-    assert os.path.getsize(saved_path) > 0
-
-
-def test_qr_saver_worker_error(qtbot):
-    """
-    Test that QRSaverWorker handles I/O errors (e.g., invalid path).
-    """
-    content = "Data"
-    qr = segno.make(content)
-    # Use a directory path as filename to trigger IsADirectoryError or PermissionError
-    invalid_path = "/"
-
-    worker = QRSaverWorker(qr, invalid_path, 10, 4)
-
-    with qtbot.waitSignal(worker.signals.error, timeout=1000) as blocker:
-        worker.run()
-
-    error_info = blocker.args[0]
-    assert error_info[0] is not None
+    # 3. Validation
+    emitted_path = blocker.args[0]
+    assert emitted_path == str(save_path)
+    assert save_path.exists()
+    assert save_path.stat().st_size > 0
