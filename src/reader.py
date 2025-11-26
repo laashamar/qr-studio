@@ -5,11 +5,8 @@ Reader Module for QR Studio.
 Handles camera access, video streaming, and QR code detection.
 """
 
-import sys
-import traceback
-
 import cv2
-from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, Signal, Slot
+from PySide6.QtCore import Qt, QThreadPool, Signal, Slot
 from PySide6.QtGui import QGuiApplication, QImage, QPixmap
 from PySide6.QtWidgets import (
     QGroupBox,
@@ -23,20 +20,19 @@ from PySide6.QtWidgets import (
 )
 
 from src import config, vision
+from src.core import BaseWorkerSignals, SafeRunnable
 
 
-class CameraWorkerSignals(QObject):
+class CameraWorkerSignals(BaseWorkerSignals):
     """
     Defines the signals available from the CameraWorker.
     """
 
     frame_captured = Signal(QImage)
     code_detected = Signal(str)
-    finished = Signal()
-    error = Signal(tuple)
 
 
-class CameraWorker(QRunnable):
+class CameraWorker(SafeRunnable):
     """
     Worker thread for handling camera capture and QR detection.
     Runs in a background thread to avoid blocking the UI.
@@ -48,8 +44,7 @@ class CameraWorker(QRunnable):
         self.signals = CameraWorkerSignals()
         self.is_running = True
 
-    @Slot()
-    def run(self):
+    def work(self):
         """
         Main capture loop.
         Delegates analysis and visualization to the vision module.
@@ -57,11 +52,7 @@ class CameraWorker(QRunnable):
         cap = cv2.VideoCapture(self.camera_index)
 
         if not cap.isOpened():
-            self.signals.error.emit(
-                (Exception, "Could not open camera", "Camera index 0 unavailable")
-            )
-            self.signals.finished.emit()
-            return
+            raise Exception("Could not open camera: Camera index 0 unavailable")
 
         try:
             while self.is_running:
@@ -93,12 +84,8 @@ class CameraWorker(QRunnable):
                 # (QImage from buffer shares memory by default)
                 self.signals.frame_captured.emit(qt_image.copy())
 
-        except Exception:
-            exctype, value = sys.exc_info()[:2]
-            self.signals.error.emit((exctype, value, traceback.format_exc()))
         finally:
             cap.release()
-            self.signals.finished.emit()
 
     def stop(self):
         """
