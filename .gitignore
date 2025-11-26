@@ -49,4 +49,7 @@ Desktop.ini
 .resources
 
 # Mac (if shared with Mac users)
-.DS_Store
+
+# --- Antigravity Documentation ---
+ANTIGRAVITY_MANUAL.md
+ANTIGRAVITY_SETUP.md
