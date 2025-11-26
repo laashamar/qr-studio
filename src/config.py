@@ -42,3 +42,30 @@ PALETTE_BACKGROUND = "#222831"  # Deep Grey
 PALETTE_CONTAINER = "#393E46"  # Lighter Grey
 PALETTE_ACCENT = "#948979"  # Muted Earth/Bronze
 PALETTE_TEXT = "#DFD0B8"  # Beige
+
+# --- Reporting UI ---
+BUTTON_CSS = f"""
+.qr-button {{
+    display: inline-block;
+    padding: 10px 20px;
+    margin: 15px 0;
+    font-size: 1rem;
+    font-weight: 600;
+    color: {PALETTE_TEXT};
+    background-color: {PALETTE_ACCENT};
+    border: none;
+    border-radius: 6px;
+    text-decoration: none;
+    text-align: center;
+    cursor: pointer;
+    transition: background-color 0.3s ease, transform 0.2s ease;
+}}
+.qr-button:hover {{
+    background-color: {PALETTE_CONTAINER};
+    color: {PALETTE_ACCENT};
+    transform: translateY(-2px);
+}}
+.qr-button:active {{
+    transform: translateY(0);
+}}
+"""

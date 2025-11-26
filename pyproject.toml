@@ -54,7 +54,7 @@ ignore = []
 minversion = "6.0"
 # Note: Reporting paths are handled dynamically in tests/conftest.py to use system temp.
 # We only keep the flags to ENABLE the plugins here.
-addopts = "-v --self-contained-html --cov=src --cov-report=term-missing"
+addopts = "-v --self-contained-html --html=report.html --cov=src --cov-report=term-missing --cov-report=html"
 testpaths = ["tests"]
 pythonpath = ["src"]
 
