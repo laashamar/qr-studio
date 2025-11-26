@@ -2,229 +2,270 @@
 
 """
 Pytest configuration and hooks.
-Handles post-test operations:
-- Creates timestamped container folders in AppData.
-- Moves artifacts (report, coverage) into the container.
-- Injects "Nordic Dark" CSS and navigation links.
-- Enforces a clean project root.
-- Rotates old TestRun folders.
+Implements the "Temp-to-AppData" workflow:
+1. Generate reports in system TEMP (to avoid file locks/incomplete writes).
+2. On session finish, move artifacts to %LOCALAPPDATA%/QR-Studio.
+3. Inject Strict Palette CSS and cross-links.
+4. Clean up TEMP completely.
+5. Rotate old logs (keep last 10).
 """
 
 import os
 import shutil
+import sys
+import tempfile
 import webbrowser
 from datetime import datetime
 from pathlib import Path
 
 import pytest
 
-# Constants
-# Windows: C:\Users\Username\AppData\Local\QR-Studio
-APP_DATA_DIR = Path(os.environ["LOCALAPPDATA"]) / "QR-Studio"
-SOURCE_REPORT = Path("report.html")
-SOURCE_COVERAGE = Path("htmlcov")
-SOURCE_COVERAGE_FILE = Path(".coverage")
+# Ensure src is discoverable even if pyproject.toml misbehaves
+sys.path.insert(0, str(Path(__file__).parents[1] / "src"))
 
-# Nordic Dark Palette
-# Background: #222831 (Deep Grey)
-# Containers: #393E46 (Lighter Grey)
-# Accents: #948979 (Muted Earth/Bronze)
-# Text: #DFD0B8 (Beige)
+from src import config  # noqa: E402
 
-NORDIC_DARK_STYLE = """
+# --- Paths Setup ---
+
+# 1. System Temp Directory (Workspace during test run)
+TEMP_DIR = Path(tempfile.gettempdir())
+TEMP_REPORT = TEMP_DIR / "report.html"
+TEMP_COVERAGE_DIR = TEMP_DIR / "htmlcov"
+TEMP_COVERAGE_FILE = TEMP_DIR / ".coverage"
+
+# 2. Permanent Storage (AppData)
+try:
+    BASE_DIR = Path(os.environ["LOCALAPPDATA"])
+except KeyError:
+    BASE_DIR = Path.home() / ".local" / "share"  # Linux/Mac fallback
+
+APP_DATA_DIR = BASE_DIR / "QR-Studio"
+
+
+# --- Strict CSS Palette ---
+STRICT_CSS = f"""
 <style>
-    body {
-        background-color: #222831 !important;
-        color: #DFD0B8 !important;
+    body {{
+        background-color: {config.PALETTE_BACKGROUND} !important;
+        color: {config.PALETTE_TEXT} !important;
         font-family: 'Segoe UI', sans-serif;
-    }
-    .results-table, .summary, .panel {
-        background-color: #393E46 !important;
-        color: #DFD0B8 !important;
-        border: 1px solid #948979 !important;
-        box-shadow: none !important;
-    }
-    th {
-        background-color: #222831 !important;
-        color: #DFD0B8 !important;
-        border-bottom: 2px solid #948979 !important;
-    }
-    td {
-        border-bottom: 1px solid #555 !important;
-        color: #DFD0B8 !important;
-    }
-    a {
-        color: #948979 !important;
+    }}
+
+    /* Global Containers */
+    .results-table, #results-table, .summary, .panel, .col-summary, .mb-3 {{
+        background-color: {config.PALETTE_CONTAINER} !important;
+        color: {config.PALETTE_TEXT} !important;
+        border: 1px solid {config.PALETTE_ACCENT} !important;
+    }}
+
+    /* Table Headers & Rows */
+    th {{
+        background-color: {config.PALETTE_BACKGROUND} !important;
+        color: {config.PALETTE_TEXT} !important;
+        border-bottom: 2px solid {config.PALETTE_ACCENT} !important;
+    }}
+    td {{
+        border-bottom: 1px solid {config.PALETTE_CONTAINER} !important;
+        color: {config.PALETTE_TEXT} !important;
+    }}
+
+    /* Typography & Links */
+    h1, h2, h3, h4, p, span, div {{
+        color: {config.PALETTE_TEXT} !important;
+    }}
+    a, .col-links {{
+        color: {config.PALETTE_ACCENT} !important;
         text-decoration: none;
         font-weight: bold;
-    }
-    a:hover {
-        color: #DFD0B8 !important;
+    }}
+    a:hover {{
         text-decoration: underline;
-    }
-    h1, h2, h3 {
-        color: #DFD0B8 !important;
-    }
+    }}
 
-    /* Status Colors (Subtle/Muted) */
-    .passed { background-color: #2E4033 !important; color: #A5D6A7 !important; }
-    .failed { background-color: #4A2C2C !important; color: #EF9A9A !important; }
-    .error { background-color: #4A2C2C !important; color: #EF9A9A !important; }
-    .skipped { background-color: #4A3B2C !important; color: #FFE082 !important; }
+    /* Status Colors - Strict Adherence */
 
-    /* Navigation Button */
-    .nav-btn {
-        position: fixed;
-        top: 20px;
-        right: 20px;
-        background-color: #948979;
-        color: #222831 !important;
-        padding: 10px 20px;
-        text-decoration: none;
+    /* Passed: Neutral Container */
+    .passed, .passed .col-result {{
+        background-color: {config.PALETTE_CONTAINER} !important;
+        color: {config.PALETTE_ACCENT} !important;
+    }}
+
+    /* Failed/Error: Accent Background (High Vis) */
+    .failed, .error, .failed .col-result, .error .col-result {{
+        background-color: {config.PALETTE_ACCENT} !important;
+        color: {config.PALETTE_BACKGROUND} !important;
+        font-weight: bold;
+    }}
+
+    /* Skipped: Background color with accent border */
+    .skipped, .skipped .col-result {{
+        background-color: {config.PALETTE_BACKGROUND} !important;
+        color: {config.PALETTE_ACCENT} !important;
+        border: 1px dashed {config.PALETTE_ACCENT} !important;
+    }}
+
+    /* Logs */
+    .log, pre, .log code {{
+        background-color: {config.PALETTE_BACKGROUND} !important;
+        color: {config.PALETTE_TEXT} !important;
+        border: 1px solid {config.PALETTE_ACCENT} !important;
+    }}
+
+    /* Coverage Button */
+    .cov-btn {{
+        display: inline-block;
+        margin-top: 10px;
+        background-color: {config.PALETTE_ACCENT};
+        color: {config.PALETTE_BACKGROUND} !important;
+        padding: 8px 16px;
         border-radius: 4px;
         font-weight: bold;
-        box-shadow: 0 2px 5px rgba(0,0,0,0.5);
-        z-index: 1000;
-        transition: background-color 0.2s;
-    }
-    .nav-btn:hover {
-        background-color: #DFD0B8;
-        color: #222831 !important;
+        text-align: center;
+    }}
+    .cov-btn:hover {{
+        background-color: {config.PALETTE_TEXT};
+        color: {config.PALETTE_BACKGROUND} !important;
         text-decoration: none;
-    }
+    }}
 </style>
 """
 
 
+@pytest.hookimpl(tryfirst=True)
+def pytest_configure(config):
+    """
+    Dynamically configure pytest to output to System Temp directory.
+    This overrides any paths in pyproject.toml.
+    """
+    # 1. Force HTML Report to Temp
+    config.option.htmlpath = str(TEMP_REPORT)
+    config.option.self_contained_html = True
+
+    # 2. Force Coverage to Temp
+    # Note: We manipulate the plugin's config directly if possible, or via cov args
+    # This ensures .coverage and htmlcov/ land in TEMP_DIR
+    config.option.cov_report = {"html": str(TEMP_COVERAGE_DIR)}
+
+    # Ensure cwd doesn't get polluted by .coverage
+    os.environ["COVERAGE_FILE"] = str(TEMP_COVERAGE_FILE)
+
+
 @pytest.hookimpl(trylast=True)
-def pytest_sessionfinish(session, exitstatus):
+def pytest_unconfigure(config):
     """
-    Hook called after whole test run finishes.
-    We use trylast=True to ensure the HTML report is generated before we try to move it.
+    Executed AFTER the test session is completely torn down.
+    This is the safe place to move files because pytest-html has finished writing.
     """
-    # We only want to run this on the main worker (if running parallel)
-    if hasattr(session.config, "workerinput"):
+    # Only run on main worker
+    if hasattr(config, "workerinput"):
         return
 
-    # 1. Safety Check: Ensure report exists and has content
-    if not SOURCE_REPORT.exists() or SOURCE_REPORT.stat().st_size == 0:
-        print("\n[Post-Process] Report missing or empty. Aborting move.")
-        return
-
-    _process_artifacts()
-
-
-def _process_artifacts():
-    """
-    Moves artifacts to AppData container, styles them, and cleans root.
-    """
-    # 2. Ensure storage directory exists
-    if not APP_DATA_DIR.exists():
-        try:
-            APP_DATA_DIR.mkdir(parents=True, exist_ok=True)
-        except Exception as e:
-            print(f"\n[Post-Process] Error creating directory: {e}")
-            return
-
-    # 3. Create Timestamped Container
+    # Generate Timestamp
     timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
-    container_name = f"TestRun_{timestamp}"
-    container_path = APP_DATA_DIR / container_name
 
-    try:
-        container_path.mkdir(parents=True, exist_ok=True)
-    except Exception as e:
-        print(f"\n[Post-Process] Error creating container: {e}")
-        return
+    # Destination Paths
+    final_report_name = f"report_{timestamp}.html"
+    final_cov_name = f"coverage_{timestamp}"
 
-    # Define target paths inside the container
-    target_report = container_path / "report.html"
-    target_coverage_dir = container_path / "coverage"
+    dest_report = APP_DATA_DIR / final_report_name
+    dest_cov_dir = APP_DATA_DIR / final_cov_name
 
-    # 4. Inject CSS and Link into HTML Report
-    try:
-        with open(SOURCE_REPORT, "r", encoding="utf-8") as f:
-            content = f.read()
+    # Ensure AppData dir exists
+    APP_DATA_DIR.mkdir(parents=True, exist_ok=True)
 
-        # Inject Style in Head
-        if "</head>" in content:
-            content = content.replace("</head>", f"{NORDIC_DARK_STYLE}</head>")
-        else:
-            content = NORDIC_DARK_STYLE + content
-
-        # Inject Button in Body
-        link_html = '<a href="./coverage/index.html" class="nav-btn">View Coverage</a>'
-
-        if "</body>" in content:
-            content = content.replace("</body>", f"{link_html}</body>")
-        else:
-            content += link_html
-
-        with open(SOURCE_REPORT, "w", encoding="utf-8") as f:
-            f.write(content)
-    except Exception as e:
-        print(f"\n[Post-Process] Warning: Could not inject styles: {e}")
-
-    # 5. Move Artifacts to Container
-    try:
-        # Move HTML Report
-        shutil.move(str(SOURCE_REPORT), target_report)
-        print(f"\n[Post-Process] Report moved to: {target_report}")
-
-        # Move Coverage Directory (renaming htmlcov -> coverage)
-        if SOURCE_COVERAGE.exists():
-            shutil.move(str(SOURCE_COVERAGE), target_coverage_dir)
-            print(f"[Post-Process] Coverage moved to: {target_coverage_dir}")
-
-    except Exception as e:
-        print(f"\n[Post-Process] Error moving artifacts: {e}")
-
-    # 6. Strict Cleanup of Root
-    if SOURCE_COVERAGE_FILE.exists():
+    # --- 1. Process & Move HTML Report ---
+    if TEMP_REPORT.exists():
         try:
-            os.remove(SOURCE_COVERAGE_FILE)
-            print("[Post-Process] Cleaned up .coverage file")
+            # Inject CSS and Links BEFORE moving
+            with open(TEMP_REPORT, "r", encoding="utf-8", errors="ignore") as f:
+                content = f.read()
+
+            if "</head>" in content:
+                content = content.replace("</head>", f"{STRICT_CSS}</head>")
+
+            link_html = (
+                f'<div style="margin: 20px 0; text-align: right;">'
+                f'<a href="./{final_cov_name}/index.html" '
+                f'class="cov-btn" target="_blank">'
+                f"View Coverage Report</a></div>"
+            )
+
+            if "<body>" in content:
+                content = content.replace("<body>", f"<body>{link_html}")
+            else:
+                content = link_html + content
+
+            # Write directly to Destination
+            with open(dest_report, "w", encoding="utf-8") as f:
+                f.write(content)
+
+            print(f"\n[QR-Studio] Report saved: {dest_report}")
+
+        except Exception as e:
+            print(f"\n[Error] Processing report: {e}")
+
+    # --- 2. Move Coverage Directory ---
+    if TEMP_COVERAGE_DIR.exists():
+        try:
+            if dest_cov_dir.exists():
+                shutil.rmtree(dest_cov_dir)
+            shutil.move(str(TEMP_COVERAGE_DIR), str(dest_cov_dir))
+            print(f"[QR-Studio] Coverage saved: {dest_cov_dir}")
+        except Exception as e:
+            print(f"\n[Error] Moving coverage: {e}")
+
+    # --- 3. Strict Cleanup of Temp ---
+    # We remove the original files from Temp so it stays clean
+    cleanup_targets = [TEMP_REPORT, TEMP_COVERAGE_DIR, TEMP_COVERAGE_FILE]
+    for target in cleanup_targets:
+        if target.exists():
+            try:
+                if target.is_dir():
+                    shutil.rmtree(target)
+                else:
+                    os.remove(target)
+            except Exception:
+                pass  # Swallow temp cleanup errors
+
+    # --- 4. Rotation (Keep last 10 sets) ---
+    _rotate_artifacts()
+
+    # --- 5. Auto-Open ---
+    if dest_report.exists():
+        try:
+            webbrowser.open(dest_report.as_uri())
         except Exception:
             pass
 
-    # Double check sources are gone
-    if SOURCE_REPORT.exists():
-        try:
-            os.remove(SOURCE_REPORT)
-        except Exception:
-            pass
-    if SOURCE_COVERAGE.exists():
-        try:
-            shutil.rmtree(SOURCE_COVERAGE)
-        except Exception:
-            pass
 
-    # 7. Rotate Old Containers (Keep last 10)
-    _rotate_containers()
-
-    # 8. Open Report
-    try:
-        print("[Post-Process] Opening report in browser...")
-        webbrowser.open(target_report.as_uri())
-    except Exception as e:
-        print(f"\n[Post-Process] Failed to open browser: {e}")
-
-
-def _rotate_containers():
+def _rotate_artifacts():
     """
-    Keeps only the 10 most recent TestRun containers.
+    Maintains only the 10 most recent report/coverage pairs.
     """
     try:
-        # Glob all TestRun folders
-        containers = sorted(APP_DATA_DIR.glob("TestRun_*"), key=os.path.getmtime)
+        # Get all html reports
+        reports = sorted(APP_DATA_DIR.glob("report_*.html"), key=os.path.getmtime)
 
-        if len(containers) > 10:
-            to_delete = containers[:-10]
-            for folder in to_delete:
+        if len(reports) > 10:
+            to_delete = reports[:-10]
+            for report in to_delete:
+                # 1. Delete the HTML report
                 try:
-                    shutil.rmtree(folder)
-                    print(f"[Post-Process] Deleted old run: {folder.name}")
+                    os.remove(report)
+                    print(f"[Cleanup] Removed old report: {report.name}")
                 except Exception:
                     pass
+
+                # 2. Delete the corresponding coverage folder
+                # Expecting name format: report_YYYY...html -> coverage_YYYY...
+                timestamp_part = report.stem.replace("report_", "")
+                cov_dir = APP_DATA_DIR / f"coverage_{timestamp_part}"
+
+                if cov_dir.exists():
+                    try:
+                        shutil.rmtree(cov_dir)
+                        print(f"[Cleanup] Removed old coverage: {cov_dir.name}")
+                    except Exception:
+                        pass
     except Exception as e:
-        print(f"\n[Post-Process] Error during rotation: {e}")
+        print(f"[Warning] Rotation failed: {e}")
