@@ -37,6 +37,17 @@ QR_COLOR_LIGHT = "white"
 DEFAULT_SAVE_FILENAME = "qr_code.svg"
 FILE_DIALOG_FILTER = "SVG Image (*.svg);;PNG Image (*.png);;PDF Document (*.pdf)"
 
+# --- Vision Settings ---
+VISION_BBOX_COLOR = (0, 255, 0)  # Green
+VISION_BBOX_THICKNESS = 3
+
+# --- Reporting Settings ---
+MAX_REPORT_HISTORY = 10
+APP_NAME = "QR-Studio"
+
+# --- Hardware Settings ---
+DEFAULT_CAMERA_INDEX = 0
+
 # --- Report Palette (Strict) ---
 PALETTE_BACKGROUND = "#222831"  # Deep Grey
 PALETTE_CONTAINER = "#393E46"  # Lighter Grey

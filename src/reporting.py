@@ -41,7 +41,7 @@ def generate_report_bundle(temp_report_path: Path, temp_cov_dir: Path) -> None:
         return
 
     # 1. Destination Setup
-    app_data_dir = Path(platformdirs.user_data_dir("QR-Studio"))
+    app_data_dir = Path(platformdirs.user_data_dir(config.APP_NAME))
     timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
     dest_dir = app_data_dir / "reports" / timestamp
 
@@ -120,7 +120,7 @@ def _inject_navigation(html_path: Path, coverage_folder_name: str) -> None:
 
 def _prune_old_reports(reports_dir: Path) -> None:
     """
-    Keeps only the 10 most recent report folders.
+    Keeps only the config.MAX_REPORT_HISTORY most recent report folders.
     Handles file locks gracefully on Windows.
     """
     try:
@@ -131,8 +131,8 @@ def _prune_old_reports(reports_dir: Path) -> None:
         # Sort alphabetically (equivalent to chronological for ISO format)
         folders.sort(key=lambda f: f.name, reverse=True)
 
-        if len(folders) > 10:
-            for folder_to_remove in folders[10:]:
+        if len(folders) > config.MAX_REPORT_HISTORY:
+            for folder_to_remove in folders[config.MAX_REPORT_HISTORY :]:
                 try:
                     shutil.rmtree(folder_to_remove)
                     logger.info(f"Pruned old report: {folder_to_remove.name}")
