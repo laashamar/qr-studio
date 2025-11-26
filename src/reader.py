@@ -22,7 +22,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from src import vision
+from src import config, vision
 
 
 class CameraWorkerSignals(QObject):
@@ -42,7 +42,7 @@ class CameraWorker(QRunnable):
     Runs in a background thread to avoid blocking the UI.
     """
 
-    def __init__(self, camera_index=0):
+    def __init__(self, camera_index=config.DEFAULT_CAMERA_INDEX):
         super().__init__()
         self.camera_index = camera_index
         self.signals = CameraWorkerSignals()
@@ -130,7 +130,9 @@ class ReaderTab(QWidget):
         self.lbl_feed = QLabel("Camera Off")
         self.lbl_feed.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.lbl_feed.setStyleSheet(
-            "background-color: #000; color: #fff; border: 1px solid #333;"
+            f"background-color: {config.QR_COLOR_DARK}; "
+            f"color: {config.QR_COLOR_LIGHT}; "
+            f"border: 1px solid {config.PALETTE_CONTAINER};"
         )
         self.lbl_feed.setMinimumSize(400, 300)
         # Set a scaling policy to allow resizing but keep aspect ratio

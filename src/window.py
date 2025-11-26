@@ -6,6 +6,7 @@ Defines the main application window and high-level UI structure.
 
 from PySide6.QtWidgets import QMainWindow, QTabWidget, QVBoxLayout, QWidget
 
+from src import config
 from src.generator import GeneratorTab
 from src.reader import ReaderTab
 
@@ -20,8 +21,11 @@ class QRStudioWindow(QMainWindow):
         super().__init__()
 
         # Window Setup
-        self.setWindowTitle("QR Studio")
-        self.resize(800, 600)  # Slightly larger default size
+        # Window Setup
+        self.setWindowTitle(config.WINDOW_TITLE)
+        self.resize(
+            config.WINDOW_DEFAULT_WIDTH, config.WINDOW_DEFAULT_HEIGHT
+        )  # Slightly larger default size
 
         # Main Layout Container
         central_widget = QWidget()

@@ -103,7 +103,8 @@ class GeneratorTab(QWidget):
         self.lbl_preview = QLabel("Enter text to generate QR")
         self.lbl_preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.lbl_preview.setStyleSheet(
-            "background-color: #f0f0f0; border: 1px solid #ccc;"
+            f"background-color: {config.PALETTE_CONTAINER}; "
+            f"border: 1px solid {config.PALETTE_ACCENT};"
         )
         self.lbl_preview.setMinimumSize(300, 300)
         preview_layout.addWidget(self.lbl_preview)
