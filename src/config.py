@@ -36,3 +36,9 @@ QR_COLOR_LIGHT = "white"
 # --- File I/O Settings ---
 DEFAULT_SAVE_FILENAME = "qr_code.svg"
 FILE_DIALOG_FILTER = "SVG Image (*.svg);;PNG Image (*.png);;PDF Document (*.pdf)"
+
+# --- Report Palette (Strict) ---
+PALETTE_BACKGROUND = "#222831"  # Deep Grey
+PALETTE_CONTAINER = "#393E46"  # Lighter Grey
+PALETTE_ACCENT = "#948979"  # Muted Earth/Bronze
+PALETTE_TEXT = "#DFD0B8"  # Beige
