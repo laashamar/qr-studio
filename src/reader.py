@@ -22,6 +22,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from src import vision
+
 
 class CameraWorkerSignals(QObject):
     """
@@ -50,9 +52,9 @@ class CameraWorker(QRunnable):
     def run(self):
         """
         Main capture loop.
+        Delegates analysis and visualization to the vision module.
         """
         cap = cv2.VideoCapture(self.camera_index)
-        detector = cv2.QRCodeDetector()
 
         if not cap.isOpened():
             self.signals.error.emit(
@@ -67,23 +69,18 @@ class CameraWorker(QRunnable):
                 if not ret:
                     break
 
-                # Detect and Decode QR
-                data, bbox, _ = detector.detectAndDecode(frame)
+                # --- 1. Analysis (Pure Logic) ---
+                # Delegate detection to vision module
+                data, bbox = vision.detect_qr(frame)
 
                 if data:
                     self.signals.code_detected.emit(data)
-                    # Draw bounding box if detected
-                    if bbox is not None:
-                        # bbox is a list of points, need to convert to int for polylines
-                        points = bbox.astype(int)
-                        cv2.polylines(
-                            frame,
-                            [points],
-                            isClosed=True,
-                            color=(0, 255, 0),
-                            thickness=3,
-                        )
 
+                    # --- 2. Visualization (Pure Logic) ---
+                    # Delegate drawing to vision module (returns a copy)
+                    frame = vision.draw_bounding_box(frame, bbox)
+
+                # --- 3. Transformation (Data Transfer) ---
                 # Convert Frame BGR (OpenCV) -> RGB (Qt)
                 rgb_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
                 h, w, ch = rgb_frame.shape
@@ -202,13 +199,6 @@ class ReaderTab(QWidget):
     def update_feed(self, image):
         """Updates the video feed label with the new frame."""
         pixmap = QPixmap.fromImage(image)
-
-        # Scale to fit the label while maintaining aspect ratio
-        # Note: setScaledContents(True) on QLabel handles simple scaling,
-        # but for better quality/control we can do it here if needed.
-        # For now, we rely on the QLabel's scaling or just set the pixmap.
-        # If the label size is dynamic, setScaledContents(True) is easier.
-
         self.lbl_feed.setPixmap(pixmap)
 
     @Slot(str)
