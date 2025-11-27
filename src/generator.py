@@ -9,8 +9,8 @@ Delegates logic to background workers and retrieves constants from config.
 from typing import Optional
 
 import segno
-from PySide6.QtCore import Qt, QThreadPool, Slot
-from PySide6.QtGui import QImage, QPixmap
+from PySide6.QtCore import Qt, QThreadPool, QUrl, Slot
+from PySide6.QtGui import QDesktopServices, QImage, QPixmap
 from PySide6.QtWidgets import (
     QComboBox,
     QFileDialog,
@@ -65,12 +65,40 @@ class GeneratorTab(QWidget):
         settings_form = QFormLayout(settings_group)
 
         # Error Correction Level
+        # Error Correction Level
         self.error_combo = QComboBox()
         # Load items from config keys
         self.error_combo.addItems(list(config.QR_ERROR_LEVELS.keys()))
         self.error_combo.setCurrentIndex(config.DEFAULT_ERROR_LEVEL_INDEX)
         self.error_combo.currentIndexChanged.connect(self.schedule_preview_refresh)
-        settings_form.addRow("Error Correction:", self.error_combo)
+
+        # Help Button
+        self.help_button = QPushButton("?")
+        self.help_button.setFixedSize(24, 24)
+        self.help_button.setToolTip("Click for help on Error Correction Levels")
+        self.help_button.setStyleSheet(
+            """
+            QPushButton {
+                background-color: black;
+                color: white;
+                border-radius: 12px;
+                font-weight: bold;
+                border: none;
+            }
+            QPushButton:hover {
+                background-color: #333;
+            }
+            """
+        )
+        self.help_button.clicked.connect(self.open_help_file)
+
+        # Layout for Error Correction + Help
+        error_layout = QHBoxLayout()
+        error_layout.addWidget(self.error_combo)
+        error_layout.addWidget(self.help_button)
+        error_layout.setContentsMargins(0, 0, 0, 0)
+
+        settings_form.addRow("Error Correction:", error_layout)
 
         # Scale (Pixel size)
         self.scale_spin = QSpinBox()
@@ -103,7 +131,8 @@ class GeneratorTab(QWidget):
         self.lbl_preview = QLabel("Enter text to generate QR")
         self.lbl_preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.lbl_preview.setStyleSheet(
-            "background-color: #f0f0f0; border: 1px solid #ccc;"
+            f"background-color: {config.PALETTE_CONTAINER}; "
+            f"border: 1px solid {config.PALETTE_ACCENT};"
         )
         self.lbl_preview.setMinimumSize(300, 300)
         preview_layout.addWidget(self.lbl_preview)
@@ -201,3 +230,9 @@ class GeneratorTab(QWidget):
     def handle_save_success(self, file_path):
         """Notifies the user that the file was saved successfully."""
         QMessageBox.information(self, "Success", f"Saved to {file_path}")
+
+    @Slot()
+    def open_help_file(self):
+        """Opens the help HTML file in the default web browser."""
+        url = QUrl.fromLocalFile(str(config.HELP_FILE_PATH))
+        QDesktopServices.openUrl(url)

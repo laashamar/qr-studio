@@ -2,7 +2,7 @@
 
 [tool.poetry]
 name = "qr-studio"
-version = "0.1.0"
+version = "0.2.0"
 description = "A modern hybrid QR generator and reader application."
 authors = ["Your Name <your.email@example.com>"]
 readme = "README.md"
@@ -18,6 +18,9 @@ opencv-python = "^4.12.0"
 # NumPy 2.x is the new standard in 2025.
 # Most libs (OpenCV/Pandas) have adapted by now.
 numpy = "^2.1.0"
+beautifulsoup4 = "^4.14.2"
+lxml = "^6.0.2"
+pre-commit = "^4.5.0"
 
 [tool.poetry.group.dev.dependencies]
 # Testing Frameworks - Updated to next major versions
@@ -49,9 +52,9 @@ ignore = []
 
 [tool.pytest.ini_options]
 minversion = "6.0"
-# Added --self-contained-html to make the report portable (CSS/JS embedded)
-# Added --cov-report=html to generate coverage details (though separate from pytest-html)
-addopts = "-v --html=report.html --self-contained-html --cov=src --cov-report=term-missing --cov-report=html"
+# Note: Reporting paths are handled dynamically in tests/conftest.py to use system temp.
+# We only keep the flags to ENABLE the plugins here.
+addopts = "-v --self-contained-html --html=report.html --cov=src --cov-report=term-missing --cov-report=html"
 testpaths = ["tests"]
 pythonpath = ["src"]
 

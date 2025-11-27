@@ -4,10 +4,11 @@
 Defines the main application window and high-level UI structure.
 """
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QLabel, QMainWindow, QTabWidget, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QMainWindow, QTabWidget, QVBoxLayout, QWidget
 
+from src import config
 from src.generator import GeneratorTab
+from src.reader import ReaderTab
 
 
 class QRStudioWindow(QMainWindow):
@@ -20,8 +21,11 @@ class QRStudioWindow(QMainWindow):
         super().__init__()
 
         # Window Setup
-        self.setWindowTitle("QR Studio")
-        self.resize(800, 600)  # Slightly larger default size
+        # Window Setup
+        self.setWindowTitle(config.WINDOW_TITLE)
+        self.resize(
+            config.WINDOW_DEFAULT_WIDTH, config.WINDOW_DEFAULT_HEIGHT
+        )  # Slightly larger default size
 
         # Main Layout Container
         central_widget = QWidget()
@@ -51,12 +55,5 @@ class QRStudioWindow(QMainWindow):
         Initializes the QR Reader/Camera tab.
         Currently a placeholder until the reader module is implemented.
         """
-        tab = QWidget()
-        layout = QVBoxLayout(tab)
-
-        # Placeholder content
-        label = QLabel("QR Reader/Camera Module (Coming Soon)")
-        label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        layout.addWidget(label)
-
-        self.tabs.addTab(tab, "Read QR")
+        self.reader_tab = ReaderTab()
+        self.tabs.addTab(self.reader_tab, "Read QR")
