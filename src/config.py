@@ -5,6 +5,8 @@ Configuration constants for the QR Studio application.
 Centralizes all hardcoded values to ensure easy maintenance and consistency.
 """
 
+import pathlib
+
 # --- Window Settings ---
 WINDOW_TITLE = "QR Studio"
 WINDOW_DEFAULT_WIDTH = 800
@@ -44,6 +46,9 @@ VISION_BBOX_THICKNESS = 3
 # --- Reporting Settings ---
 MAX_REPORT_HISTORY = 10
 APP_NAME = "QR-Studio"
+HELP_FILE_PATH = (
+    pathlib.Path(__file__).parent.parent / ".resources" / "tooltip_error.html"
+)
 
 # --- Hardware Settings ---
 DEFAULT_CAMERA_INDEX = 0
