@@ -12,6 +12,8 @@ from pathlib import Path
 
 # Force Qt to use the offscreen platform plugin to avoid display dependency issues
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+# Force software rendering for headless environments without GPU
+os.environ.setdefault("LIBGL_ALWAYS_SOFTWARE", "1")
 
 import pytest
 
@@ -35,6 +37,16 @@ def qapp_cls():
     from PySide6.QtWidgets import QApplication
 
     return QApplication
+
+
+@pytest.fixture(scope="session")
+def qapp(qapp_cls):
+    """
+    Create or reuse the global QApplication instance.
+    This fixture creates QApplication lazily to avoid premature Qt initialization.
+    """
+    app = qapp_cls.instance() or qapp_cls([])
+    yield app
 
 
 @pytest.fixture(autouse=True)
