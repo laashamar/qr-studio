@@ -5,6 +5,11 @@ Integration tests for the Generator Tab.
 Simulates user interaction and checks UI state updates.
 """
 
+from unittest.mock import patch
+
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QDialog
+
 from src.generator import GeneratorTab
 
 
@@ -12,10 +17,18 @@ def test_initial_state(qtbot):
     """Verify initial state of UI controls."""
     widget = GeneratorTab()
     qtbot.addWidget(widget)
+    widget.show()
+
+    # Ensure Text / URL is selected
+    index = widget.type_combo.findText("Text / URL")
+    widget.type_combo.setCurrentIndex(index)
 
     assert widget.text_input.text() == ""
     assert widget.btn_save.isEnabled() is False
     assert widget.current_qr is None
+    assert widget.type_combo.currentText() == "Text / URL"
+    assert widget.text_input.isVisible() is True
+    assert widget.btn_edit.isVisible() is False
 
 
 def test_input_triggers_preview_refresh(qtbot):
@@ -25,6 +38,11 @@ def test_input_triggers_preview_refresh(qtbot):
     """
     widget = GeneratorTab()
     qtbot.addWidget(widget)
+    widget.show()
+
+    # Ensure Text / URL is selected
+    index = widget.type_combo.findText("Text / URL")
+    widget.type_combo.setCurrentIndex(index)
 
     # Identify widgets
     line_edit = widget.text_input
@@ -50,6 +68,7 @@ def test_empty_input_clears_preview(qtbot):
     """Verify that clearing text disables the save button."""
     widget = GeneratorTab()
     qtbot.addWidget(widget)
+    widget.show()
 
     widget.text_input.setText("Some Data")
 
@@ -62,3 +81,58 @@ def test_empty_input_clears_preview(qtbot):
     # Verify reset
     assert widget.btn_save.isEnabled() is False
     assert widget.current_qr is None
+
+
+def test_type_change_updates_ui(qtbot):
+    """Verify that changing QR type updates the UI visibility."""
+    widget = GeneratorTab()
+    qtbot.addWidget(widget)
+    widget.show()
+
+    # Switch to Wi-Fi
+    # Find the index for Wi-Fi
+    index = widget.type_combo.findText("Wi-Fi Network")
+    widget.type_combo.setCurrentIndex(index)
+
+    assert widget.text_input.isVisible() is False
+    assert widget.btn_edit.isVisible() is True
+    assert widget.lbl_summary.isVisible() is True
+    assert widget.lbl_summary.text() == ""
+
+    # Switch back to Text
+    index = widget.type_combo.findText("Text / URL")
+    widget.type_combo.setCurrentIndex(index)
+
+    assert widget.text_input.isVisible() is True
+    assert widget.btn_edit.isVisible() is False
+
+
+def test_dialog_interaction(qtbot):
+    """Verify that clicking edit opens dialog and updates summary."""
+    widget = GeneratorTab()
+    qtbot.addWidget(widget)
+    widget.show()
+
+    # Switch to Wi-Fi
+    index = widget.type_combo.findText("Wi-Fi Network")
+    widget.type_combo.setCurrentIndex(index)
+
+    # Mock the dialog execution
+    with patch("src.dialogs.WifiDialog") as MockDialog:
+        mock_instance = MockDialog.return_value
+        mock_instance.exec.return_value = QDialog.Accepted
+        mock_instance.get_data.return_value = {
+            "ssid": "MyNet",
+            "password": "pass",
+            "encryption": "WPA",
+        }
+
+        # Click edit button
+        qtbot.mouseClick(widget.btn_edit, Qt.MouseButton.LeftButton)
+
+        # Verify summary updated
+        assert "MyNet" in widget.lbl_summary.text()
+
+        # Verify preview generation triggered
+        qtbot.waitUntil(lambda: widget.btn_save.isEnabled(), timeout=3000)
+        assert widget.current_qr is not None

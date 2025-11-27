@@ -39,6 +39,23 @@ QR_COLOR_LIGHT = "white"
 DEFAULT_SAVE_FILENAME = "qr_code.svg"
 FILE_DIALOG_FILTER = "SVG Image (*.svg);;PNG Image (*.png);;PDF Document (*.pdf)"
 
+# --- QR Input Types ---
+QR_TYPE_TEXT = "text"
+QR_TYPE_WIFI = "wifi"
+QR_TYPE_VCARD = "vcard"
+QR_TYPE_EMAIL = "email"
+QR_TYPE_PHONE = "phone"
+QR_TYPE_SMS = "sms"
+
+QR_TYPES = {
+    "Text / URL": QR_TYPE_TEXT,
+    "Wi-Fi Network": QR_TYPE_WIFI,
+    "vCard (Contact)": QR_TYPE_VCARD,
+    "E-mail": QR_TYPE_EMAIL,
+    "Phone Number": QR_TYPE_PHONE,
+    "SMS Message": QR_TYPE_SMS,
+}
+
 # --- Vision Settings ---
 VISION_BBOX_COLOR = (0, 255, 0)  # Green
 VISION_BBOX_THICKNESS = 3

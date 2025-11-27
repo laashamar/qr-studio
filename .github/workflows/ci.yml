@@ -87,6 +87,8 @@ jobs:
         uses: ./.github/actions/setup-pyside6-deps
       - name: Install Dependencies
         run: poetry install
+      - name: Verify Phonenumbers Installation
+        run: poetry run python -c "import phonenumbers; print(phonenumbers.__version__)"
       - name: Run Unit Tests
         # Fails if tests/unit does not exist yet.
         # See instructions below to organize tests.

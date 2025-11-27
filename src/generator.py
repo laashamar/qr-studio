@@ -6,7 +6,7 @@ Responsible only for UI layout and user interaction.
 Delegates logic to background workers and retrieves constants from config.
 """
 
-from typing import Optional
+from typing import Any, Dict, Optional
 
 import segno
 from PySide6.QtCore import Qt, QThreadPool, QUrl, Slot
@@ -25,8 +25,9 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from segno import helpers
 
-from src import config
+from src import config, dialogs
 from src.workers import QRGeneratorWorker, QRSaverWorker
 
 
@@ -40,6 +41,7 @@ class GeneratorTab(QWidget):
         super().__init__()
         self.current_qr: Optional[segno.QRCode] = None
         self.threadpool = QThreadPool()
+        self.raw_data: Optional[Dict[str, Any]] = None
         self.init_ui()
 
     def init_ui(self):
@@ -54,17 +56,36 @@ class GeneratorTab(QWidget):
         # Input Group
         input_group = QGroupBox("Content")
         input_form = QFormLayout(input_group)
+
+        # Type Selector
+        self.type_combo = QComboBox()
+        self.type_combo.addItems(list(config.QR_TYPES.keys()))
+        self.type_combo.currentIndexChanged.connect(self.on_type_changed)
+        input_form.addRow("Type:", self.type_combo)
+
+        # Summary / Display
+        self.lbl_summary = QLineEdit()
+        self.lbl_summary.setReadOnly(True)
+        self.lbl_summary.setPlaceholderText("No content set")
+        input_form.addRow("Data:", self.lbl_summary)
+
+        # Edit Button (for complex types)
+        self.btn_edit = QPushButton("Edit Content")
+        self.btn_edit.clicked.connect(self.open_input_dialog)
+        input_form.addRow("", self.btn_edit)
+
+        # Direct Text Input (for simple text)
         self.text_input = QLineEdit()
         self.text_input.setPlaceholderText("Enter URL or text...")
-        self.text_input.textChanged.connect(self.schedule_preview_refresh)
-        input_form.addRow("Data:", self.text_input)
+        self.text_input.textChanged.connect(self.on_text_changed)
+        input_form.addRow("Text:", self.text_input)
+
         config_layout.addWidget(input_group)
 
         # Settings Group
         settings_group = QGroupBox("Settings")
         settings_form = QFormLayout(settings_group)
 
-        # Error Correction Level
         # Error Correction Level
         self.error_combo = QComboBox()
         # Load items from config keys
@@ -141,13 +162,101 @@ class GeneratorTab(QWidget):
         main_layout.addWidget(config_panel, stretch=1)
         main_layout.addWidget(preview_panel, stretch=2)
 
+        # Initialize state
+        self.on_type_changed()
+
+    @Slot()
+    def on_type_changed(self):
+        """Handle QR type change."""
+        qr_type_key = config.QR_TYPES[self.type_combo.currentText()]
+
+        # Reset state
+        self.current_qr = None
+        self.raw_data = None
+        self.lbl_preview.setText("Enter content to generate QR")
+        self.lbl_preview.setPixmap(QPixmap())
+        self.btn_save.setEnabled(False)
+        self.lbl_summary.clear()
+        self.text_input.clear()
+
+        # Toggle visibility
+        if qr_type_key == config.QR_TYPE_TEXT:
+            self.text_input.setVisible(True)
+            self.btn_edit.setVisible(False)
+            self.lbl_summary.setVisible(False)
+        else:
+            self.text_input.setVisible(False)
+            self.btn_edit.setVisible(True)
+            self.lbl_summary.setVisible(True)
+
+    @Slot()
+    def on_text_changed(self):
+        """Handle text input changes for simple text type."""
+        if self.text_input.isVisible():
+            self.schedule_preview_refresh()
+
+    @Slot()
+    def open_input_dialog(self):
+        """Open the appropriate input dialog for the selected QR type."""
+        qr_type_key = config.QR_TYPES[self.type_combo.currentText()]
+        dialog_class = dialogs.get_dialog_class(qr_type_key)
+
+        if not dialog_class:
+            return
+
+        dialog = dialog_class(parent=self)
+        if dialog.exec():
+            self.raw_data = dialog.get_data()
+            self.lbl_summary.setText(str(self.raw_data))
+            self.schedule_preview_refresh()
+
     @Slot()
     def schedule_preview_refresh(self):
         """Prepares parameters and starts the async worker to generate the QR code."""
-        content = self.text_input.text().strip()
+        qr_type_key = config.QR_TYPES[self.type_combo.currentText()]
+        content = None
+
+        # Determine content based on type
+        if qr_type_key == config.QR_TYPE_TEXT:
+            text = self.text_input.text().strip()
+            if text:
+                content = text
+        elif self.raw_data:
+            if qr_type_key == config.QR_TYPE_WIFI:
+                content = helpers.make_wifi_data(
+                    ssid=self.raw_data["ssid"],
+                    password=self.raw_data["password"],
+                    security=(
+                        self.raw_data["encryption"]
+                        if self.raw_data["encryption"] != "nopass"
+                        else None
+                    ),
+                )
+            elif qr_type_key == config.QR_TYPE_VCARD:
+                content = helpers.make_vcard_data(
+                    name=self.raw_data["name"],
+                    displayname=self.raw_data["name"],
+                    email=self.raw_data.get("email"),
+                    phone=self.raw_data.get("phone"),
+                )
+            elif qr_type_key == config.QR_TYPE_EMAIL:
+                try:
+                    content = helpers.make_email_data(
+                        to=self.raw_data["email"],
+                        subject=self.raw_data["subject"],
+                        body=self.raw_data["body"],
+                    )
+                except AttributeError:
+                    content = f"mailto:{self.raw_data['email']}"
+            elif qr_type_key == config.QR_TYPE_PHONE:
+                content = f"tel:{self.raw_data['phone']}"
+            elif qr_type_key == config.QR_TYPE_SMS:
+                content = (
+                    f"sms:{self.raw_data['phone']}?body={self.raw_data['message']}"
+                )
 
         if not content:
-            self.lbl_preview.setText("Enter text to generate QR")
+            self.lbl_preview.setText("Enter content to generate QR")
             self.lbl_preview.setPixmap(QPixmap())
             self.current_qr = None
             self.btn_save.setEnabled(False)
