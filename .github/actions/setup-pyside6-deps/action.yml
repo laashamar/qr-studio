@@ -1,0 +1,22 @@
+name: 'Setup PySide6 Dependencies'
+description: 'Installs Linux GUI libraries required for PySide6 headless testing'
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Install Linux GUI libs (for PySide6)
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y \
+          libegl1 libegl-mesa0 libgl1 libgl1-mesa-dri libwayland-egl1 \
+          libgles2 mesa-utils xvfb \
+          libx11-xcb1 libxkbcommon0 libxkbcommon-x11-0 libdbus-1-3 \
+          libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 \
+          libxcb-render-util0 libxcb-xinerama0 libxcb-xfixes0
+
+    - name: Verify GUI libraries (Debug)
+      shell: bash
+      run: |
+        ldconfig -p | grep libEGL || true
+        ls -l /usr/lib/*/libEGL* || true
