@@ -82,6 +82,8 @@ jobs:
         run: pipx install poetry
       - name: Install Dependencies
         run: poetry install
+      - name: Install Qt dependencies
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon-x11-0
       - name: Run Unit Tests
         # Fails if tests/unit does not exist yet.
         # See instructions below to organize tests.
@@ -101,6 +103,8 @@ jobs:
         run: pipx install poetry
       - name: Install Dependencies
         run: poetry install
+      - name: Install Qt dependencies
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon-x11-0
       - name: Run Integration Tests
         # Uses '|| true' temporarily to prevent failure if folder is empty
         # Remove '|| true' once integration tests are added.
@@ -134,11 +138,13 @@ jobs:
         uses: GabrielBB/xvfb-action@v1
         with:
           run: |
+            bash -c '
             if [ -d "tests/e2e" ]; then
               poetry run pytest tests/e2e
             else
               echo "No E2E tests found, skipping."
             fi
+            '
 
   # --- Stage 4: Scheduled Maintenance ---
   weekly-update:
@@ -160,6 +166,9 @@ jobs:
 
       - name: Update Dependencies
         run: poetry update
+
+      - name: Install Qt dependencies
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon-x11-0
 
       - name: Run All Tests with Updated Libs
         # Uses xvfb to handle GUI tests during update check
