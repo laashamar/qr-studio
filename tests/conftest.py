@@ -14,7 +14,6 @@ from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
-from PySide6.QtWidgets import QApplication
 
 # --- Path Setup ---
 # Add the project root to sys.path so 'src' is importable
@@ -30,9 +29,11 @@ if str(PROJECT_ROOT) not in sys.path:
 @pytest.fixture(scope="session")
 def qapp_cls():
     """
-    Override pytest-qt's qapp fixture scope if necessary,
-    or provide specific arguments to QApplication.
+    Lazily import QApplication so PySide6 is only imported when tests actually need it.
+    This prevents import-time failures on runners missing system libs.
     """
+    from PySide6.QtWidgets import QApplication
+
     return QApplication
 
 
