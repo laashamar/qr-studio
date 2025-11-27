@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QR Code Error Correction Levels</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            max-width: 800px;
+            margin: 40px auto;
+            padding: 20px;
+            background-color: #222831;
+            color: #DFD0B8;
+            line-height: 1.6;
+        }
+        h1 {
+            color: #948979;
+            border-bottom: 2px solid #393E46;
+            padding-bottom: 10px;
+        }
+        h2 {
+            color: #948979;
+            margin-top: 30px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+        }
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border: 1px solid #393E46;
+        }
+        th {
+            background-color: #393E46;
+            color: #DFD0B8;
+        }
+        tr:nth-child(even) {
+            background-color: #2a2f38;
+        }
+        .level {
+            font-weight: bold;
+            color: #948979;
+        }
+        .recommendation {
+            background-color: #393E46;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 20px 0;
+        }
+    </style>
+</head>
+<body>
+    <h1>QR Code Error Correction Levels</h1>
+    
+    <p>Error correction allows a QR code to be readable even if parts of it are damaged, 
+    dirty, or obscured. Higher error correction means more data redundancy, which makes 
+    the QR code larger but more resilient.</p>
+
+    <h2>Error Correction Levels</h2>
+    
+    <table>
+        <thead>
+            <tr>
+                <th>Level</th>
+                <th>Recovery Capacity</th>
+                <th>Description</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td class="level">L (Low)</td>
+                <td>~7%</td>
+                <td>Smallest QR code size. Best for clean, controlled environments where damage is unlikely.</td>
+            </tr>
+            <tr>
+                <td class="level">M (Medium)</td>
+                <td>~15%</td>
+                <td>Balanced option. Good for most general-purpose applications.</td>
+            </tr>
+            <tr>
+                <td class="level">Q (Quartile)</td>
+                <td>~25%</td>
+                <td>Higher reliability. Suitable for outdoor use or when moderate damage is expected.</td>
+            </tr>
+            <tr>
+                <td class="level">H (High)</td>
+                <td>~30%</td>
+                <td>Maximum error correction. Best for harsh environments or when embedding logos in the QR code.</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <div class="recommendation">
+        <h2>Recommendations</h2>
+        <ul>
+            <li><strong>Digital displays:</strong> Level L or M is usually sufficient.</li>
+            <li><strong>Printed materials:</strong> Level M or Q provides good reliability.</li>
+            <li><strong>Outdoor/industrial use:</strong> Level Q or H recommended.</li>
+            <li><strong>QR codes with logos:</strong> Use Level H to compensate for the obscured area.</li>
+        </ul>
+    </div>
+
+    <p><em>Note: Higher error correction levels result in denser (larger) QR codes, 
+    which may require more precise scanning. Choose the appropriate level based on 
+    your specific use case.</em></p>
+</body>
+</html>
