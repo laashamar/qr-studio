@@ -5,9 +5,13 @@ Global Pytest configuration and fixtures.
 Ensures the source directory is discoverable and manages the QApplication instance.
 """
 
+import os
 import shutil
 import sys
 from pathlib import Path
+
+# Force Qt to use the offscreen platform plugin to avoid display dependency issues
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
 from PySide6.QtWidgets import QApplication
