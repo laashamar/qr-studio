@@ -1,0 +1,183 @@
+# src/dialogs.py
+from typing import Any, Dict, Optional, Type
+
+from PySide6.QtWidgets import (
+    QComboBox,
+    QDialog,
+    QDialogButtonBox,
+    QFormLayout,
+    QLineEdit,
+    QMessageBox,
+    QTextEdit,
+    QVBoxLayout,
+)
+
+from src import config
+from src.utils import validators
+
+
+class BaseQRDialog(QDialog):
+    """Base dialog for QR input."""
+
+    def __init__(self, parent=None, title="QR Input"):
+        super().__init__(parent)
+        self.setWindowTitle(title)
+        self.setModal(True)
+        self.layout = QVBoxLayout(self)
+        self.form_layout = QFormLayout()
+        self.layout.addLayout(self.form_layout)
+
+        self.button_box = QDialogButtonBox(
+            QDialogButtonBox.Ok | QDialogButtonBox.Cancel
+        )
+        self.button_box.accepted.connect(self.accept)
+        self.button_box.rejected.connect(self.reject)
+        self.layout.addWidget(self.button_box)
+
+    def get_data(self) -> Dict[str, Any]:
+        """Return the validated data."""
+        raise NotImplementedError
+
+    def accept(self):
+        """Validate before accepting."""
+        try:
+            self.get_data()  # This should raise ValueError if invalid
+            super().accept()
+        except ValueError as e:
+            QMessageBox.warning(self, "Validation Error", str(e))
+
+
+class WifiDialog(BaseQRDialog):
+    def __init__(self, parent=None):
+        super().__init__(parent, "Wi-Fi Network")
+        self.ssid_input = QLineEdit()
+        self.password_input = QLineEdit()
+        self.password_input.setEchoMode(QLineEdit.Password)
+        self.encryption_combo = QComboBox()
+        self.encryption_combo.addItems(list(config.WIFI_ENCRYPTION_OPTS.keys()))
+        self.encryption_combo.currentTextChanged.connect(self.check_security_risk)
+
+        self.form_layout.addRow("SSID:", self.ssid_input)
+        self.form_layout.addRow("Encryption:", self.encryption_combo)
+        self.form_layout.addRow("Password:", self.password_input)
+
+    def check_security_risk(self, text):
+        if text == "Not Encrypted":
+            msg = QMessageBox(self)
+            msg.setIcon(QMessageBox.Icon.Warning)
+            msg.setWindowTitle("Security Risk")
+            msg.setText("Do you really want to expose your guests to danger?")
+
+            # Custom Buttons
+            btn_protect = msg.addButton("I' Protect", QMessageBox.ButtonRole.RejectRole)
+            # We assign the button to a variable to ensure it's added,
+            # even if we don't use the variable directly.
+            _ = msg.addButton("Hackers Welcome", QMessageBox.ButtonRole.AcceptRole)
+
+            msg.exec()
+
+            if msg.clickedButton() == btn_protect:
+                # Revert to WPA/WPA2 (index 0 usually)
+                self.encryption_combo.setCurrentIndex(0)
+
+    def get_data(self) -> Dict[str, Any]:
+        enc_label = self.encryption_combo.currentText()
+        enc_value = config.WIFI_ENCRYPTION_OPTS.get(enc_label, config.WIFI_ENC_WPA)
+        return validators.validate_wifi(
+            self.ssid_input.text(),
+            self.password_input.text(),
+            enc_value,
+        )
+
+
+class VCardDialog(BaseQRDialog):
+    def __init__(self, parent=None):
+        super().__init__(parent, "vCard Contact")
+        self.name_input = QLineEdit()
+        self.email_input = QLineEdit()
+        self.phone_input = QLineEdit()
+
+        self.form_layout.addRow("Name:", self.name_input)
+        self.form_layout.addRow("Email:", self.email_input)
+        self.form_layout.addRow("Phone:", self.phone_input)
+
+    def get_data(self) -> Dict[str, Any]:
+        return validators.validate_vcard_fields(
+            self.name_input.text(), self.email_input.text(), self.phone_input.text()
+        )
+
+
+class EmailDialog(BaseQRDialog):
+    def __init__(self, parent=None):
+        super().__init__(parent, "Send Email")
+        self.email_input = QLineEdit()
+        self.subject_input = QLineEdit()
+        self.body_input = QTextEdit()
+
+        self.form_layout.addRow("To:", self.email_input)
+        self.form_layout.addRow("Subject:", self.subject_input)
+        self.form_layout.addRow("Body:", self.body_input)
+
+    def get_data(self) -> Dict[str, Any]:
+        return validators.validate_email_payload(
+            self.email_input.text(),
+            self.subject_input.text(),
+            self.body_input.toPlainText(),
+        )
+
+
+class PhoneDialog(BaseQRDialog):
+    def __init__(self, parent=None):
+        super().__init__(parent, "Phone Number")
+        self.region_combo = QComboBox()
+        # Common regions, could be expanded or moved to config
+        self.region_combo.addItems(["NO (+47)", "US (+1)", "GB (+44)", "DE (+49)"])
+        self.region_combo.setEditable(True)  # Allow custom regions
+        self.number_input = QLineEdit()
+
+        self.form_layout.addRow("Region:", self.region_combo)
+        self.form_layout.addRow("Number:", self.number_input)
+
+    def get_data(self) -> Dict[str, Any]:
+        # Extract region code from combo (e.g. "NO (+47)" -> "NO")
+        # Or just pass None and let phonenumbers handle it if full number provided
+        region_text = self.region_combo.currentText()
+        region = region_text.split(" ")[0] if " " in region_text else region_text
+
+        # If user typed a manual code that doesn't look like a region code,
+        # we might want to be careful.
+        # But validators.validate_phone handles region=None.
+
+        return {"phone": validators.validate_phone(self.number_input.text(), region)}
+
+
+class SMSDialog(BaseQRDialog):
+    def __init__(self, parent=None):
+        super().__init__(parent, "Send SMS")
+        self.region_combo = QComboBox()
+        self.region_combo.addItems(["NO (+47)", "US (+1)", "GB (+44)", "DE (+49)"])
+        self.region_combo.setEditable(True)
+        self.phone_input = QLineEdit()
+        self.message_input = QTextEdit()
+
+        self.form_layout.addRow("Region:", self.region_combo)
+        self.form_layout.addRow("Phone:", self.phone_input)
+        self.form_layout.addRow("Message:", self.message_input)
+
+    def get_data(self) -> Dict[str, Any]:
+        region_text = self.region_combo.currentText()
+        region = region_text.split(" ")[0] if " " in region_text else region_text
+
+        phone = validators.validate_phone(self.phone_input.text(), region)
+        return {"phone": phone, "message": self.message_input.toPlainText()}
+
+
+def get_dialog_class(qr_type_key: str) -> Optional[Type[QDialog]]:
+    mapping = {
+        config.QR_TYPE_WIFI: WifiDialog,
+        config.QR_TYPE_VCARD: VCardDialog,
+        config.QR_TYPE_EMAIL: EmailDialog,
+        config.QR_TYPE_PHONE: PhoneDialog,
+        config.QR_TYPE_SMS: SMSDialog,
+    }
+    return mapping.get(qr_type_key)
