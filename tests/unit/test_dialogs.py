@@ -97,6 +97,10 @@ def test_phone_dialog(qtbot):
     dialog = PhoneDialog()
     qtbot.addWidget(dialog)
 
+    # Test that items are populated from config
+    assert dialog.region_combo.count() == len(config.COUNTRY_CODES)
+    assert dialog.region_combo.itemText(0) == config.COUNTRY_CODES[0]
+
     # Test with default region (first item) or set one
     dialog.region_combo.setCurrentText("US (+1)")
     dialog.number_input.setText("2025550123")
