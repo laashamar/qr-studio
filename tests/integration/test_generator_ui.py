@@ -23,7 +23,7 @@ def test_initial_state(qtbot):
     index = widget.type_combo.findText("Text / URL")
     widget.type_combo.setCurrentIndex(index)
 
-    assert widget.text_input.text() == ""
+    assert widget.text_input.toPlainText() == ""
     assert widget.btn_save.isEnabled() is False
     assert widget.current_qr is None
     assert widget.type_combo.currentText() == "Text / URL"
@@ -70,7 +70,7 @@ def test_empty_input_clears_preview(qtbot):
     qtbot.addWidget(widget)
     widget.show()
 
-    widget.text_input.setText("Some Data")
+    widget.text_input.setPlainText("Some Data")
 
     # Wait for valid state
     qtbot.waitUntil(lambda: widget.btn_save.isEnabled(), timeout=2000)
@@ -89,22 +89,23 @@ def test_type_change_updates_ui(qtbot):
     qtbot.addWidget(widget)
     widget.show()
 
-    # Switch to Wi-Fi
-    # Find the index for Wi-Fi
-    index = widget.type_combo.findText("Wi-Fi Network")
-    widget.type_combo.setCurrentIndex(index)
+    # Mock open_input_dialog to prevent blocking
+    with patch.object(widget, "open_input_dialog") as mock_dialog:
+        # Switch to Wi-Fi
+        index = widget.type_combo.findText("Wi-Fi Network")
+        widget.type_combo.setCurrentIndex(index)
 
-    assert widget.text_input.isVisible() is False
-    assert widget.btn_edit.isVisible() is True
-    assert widget.lbl_summary.isVisible() is True
-    assert widget.lbl_summary.text() == ""
+        assert widget.content_stack.currentIndex() == 1
+        assert widget.btn_edit.isVisible() is True
+        # Ensure dialog was triggered
+        mock_dialog.assert_called_once()
 
-    # Switch back to Text
-    index = widget.type_combo.findText("Text / URL")
-    widget.type_combo.setCurrentIndex(index)
+        # Switch back to Text
+        index = widget.type_combo.findText("Text / URL")
+        widget.type_combo.setCurrentIndex(index)
 
-    assert widget.text_input.isVisible() is True
-    assert widget.btn_edit.isVisible() is False
+        assert widget.content_stack.currentIndex() == 0
+        assert widget.text_input.isVisible() is True
 
 
 def test_dialog_interaction(qtbot):
@@ -113,11 +114,7 @@ def test_dialog_interaction(qtbot):
     qtbot.addWidget(widget)
     widget.show()
 
-    # Switch to Wi-Fi
-    index = widget.type_combo.findText("Wi-Fi Network")
-    widget.type_combo.setCurrentIndex(index)
-
-    # Mock the dialog execution
+    # Mock the dialog execution BEFORE triggering the type change
     with patch("src.dialogs.WifiDialog") as MockDialog:
         mock_instance = MockDialog.return_value
         mock_instance.exec.return_value = QDialog.Accepted
@@ -127,12 +124,14 @@ def test_dialog_interaction(qtbot):
             "encryption": "WPA",
         }
 
-        # Click edit button
-        qtbot.mouseClick(widget.btn_edit, Qt.MouseButton.LeftButton)
+        # Switch to Wi-Fi (triggers dialog automatically)
+        index = widget.type_combo.findText("Wi-Fi Network")
+        widget.type_combo.setCurrentIndex(index)
 
-        # Verify summary updated
-        assert "MyNet" in widget.lbl_summary.text()
-
-        # Verify preview generation triggered
+        # Verify preview generation triggered (save button enabled)
         qtbot.waitUntil(lambda: widget.btn_save.isEnabled(), timeout=3000)
         assert widget.current_qr is not None
+
+        # Click edit button (should trigger dialog again)
+        qtbot.mouseClick(widget.btn_edit, Qt.MouseButton.LeftButton)
+        assert mock_instance.exec.call_count == 2
