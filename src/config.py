@@ -67,6 +67,19 @@ QR_TYPES = {
     "SMS Message": QR_TYPE_SMS,
 }
 
+COUNTRY_CODES = [
+    "NO (+47)",
+    "US (+1)",
+    "GB (+44)",
+    "DE (+49)",
+    "SE (+46)",
+    "DK (+45)",
+    "FR (+33)",
+    "ES (+34)",
+    "IT (+39)",
+    "NL (+31)",
+]
+
 # --- Vision Settings ---
 VISION_BBOX_COLOR = (0, 255, 0)  # Green
 VISION_BBOX_THICKNESS = 3
