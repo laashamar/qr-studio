@@ -5,6 +5,18 @@ import phonenumbers
 from phonenumbers import NumberParseException
 
 
+def get_all_country_codes() -> list[str]:
+    """
+    Generate a list of all country codes supported by phonenumbers.
+    Format: "Region (+Code)" e.g. "US (+1)"
+    """
+    codes = set()
+    for code, regions in phonenumbers.COUNTRY_CODE_TO_REGION_CODE.items():
+        for region in regions:
+            codes.add(f"{region} (+{code})")
+    return sorted(list(codes))
+
+
 def validate_email(email: str) -> str:
     """
     Validate an email address using a regex pattern.
