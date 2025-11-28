@@ -217,7 +217,7 @@ class GeneratorTab(QWidget):
 
         # Determine content based on type
         if qr_type_key == config.QR_TYPE_TEXT:
-            text = self.text_input.toPlaintext().strip()
+            text = self.text_input.toPlainText().strip()
             if text:
                 content = text
         elif self.raw_data:
