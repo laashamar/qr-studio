@@ -2,17 +2,23 @@
 from typing import Any, Dict, Optional, Type
 
 from PySide6.QtWidgets import (
+    QCheckBox,
     QComboBox,
     QDialog,
     QDialogButtonBox,
     QFormLayout,
+    QLabel,
     QLineEdit,
+    QListWidget,
     QMessageBox,
     QTextEdit,
     QVBoxLayout,
+    QWizard,
+    QWizardPage,
 )
 
 from src import config
+from src.settings import SettingsManager
 from src.utils import validators
 
 
@@ -130,8 +136,13 @@ class PhoneDialog(BaseQRDialog):
     def __init__(self, parent=None):
         super().__init__(parent, "Phone Number")
         self.region_combo = QComboBox()
-        # Common regions, could be expanded or moved to config
-        self.region_combo.addItems(["NO (+47)", "US (+1)", "GB (+44)", "DE (+49)"])
+        # Load from settings
+        settings = SettingsManager()
+        codes = settings.get_country_codes()
+        default = settings.get_default_country()
+
+        self.region_combo.addItems(codes)
+        self.region_combo.setCurrentText(default)
         self.region_combo.setEditable(True)  # Allow custom regions
         self.number_input = QLineEdit()
 
@@ -155,7 +166,10 @@ class SMSDialog(BaseQRDialog):
     def __init__(self, parent=None):
         super().__init__(parent, "Send SMS")
         self.region_combo = QComboBox()
-        self.region_combo.addItems(["NO (+47)", "US (+1)", "GB (+44)", "DE (+49)"])
+        # Load from settings
+        settings = SettingsManager()
+        codes = settings.get_country_codes()
+        self.region_combo.addItems(codes)
         self.region_combo.setEditable(True)
         self.phone_input = QLineEdit()
         self.message_input = QTextEdit()
@@ -181,3 +195,81 @@ def get_dialog_class(qr_type_key: str) -> Optional[Type[QDialog]]:
         config.QR_TYPE_SMS: SMSDialog,
     }
     return mapping.get(qr_type_key)
+
+
+class SetupDialog(QWizard):
+    """
+    First-run setup wizard to configure country codes.
+    """
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Welcome to QR Studio")
+        self.setWizardStyle(QWizard.WizardStyle.ModernStyle)
+
+        # Pages
+        self.page_residence = QWizardPage()
+        self.page_residence.setTitle("Country of Residence")
+        self.page_residence.setSubTitle("Please select your country of residence.")
+
+        self.page_additional = QWizardPage()
+        self.page_additional.setTitle("Additional Countries")
+        self.page_additional.setSubTitle(
+            "Do you need to generate codes for other countries?"
+        )
+
+        # Page 1: Residence
+        layout1 = QVBoxLayout()
+        self.lbl_residence = QLabel("Select your country:")
+        self.combo_residence = QComboBox()
+        self.all_codes = validators.get_all_country_codes()
+        self.combo_residence.addItems(self.all_codes)
+
+        # Try to set a reasonable default (e.g. US or system locale if possible,
+        # but US is safe fallback)
+        # Or just leave at first item (AD +376)
+        # Let's try to find "US (+1)" or "NO (+47)" as a better default if available
+        default_idx = self.combo_residence.findText("US (+1)")
+        if default_idx != -1:
+            self.combo_residence.setCurrentIndex(default_idx)
+
+        layout1.addWidget(self.lbl_residence)
+        layout1.addWidget(self.combo_residence)
+        self.page_residence.setLayout(layout1)
+
+        # Page 2: Additional
+        layout2 = QVBoxLayout()
+        self.chk_need_more = QCheckBox("I need access to other country codes")
+        self.list_additional = QListWidget()
+        self.list_additional.setSelectionMode(QListWidget.SelectionMode.MultiSelection)
+        self.list_additional.addItems(self.all_codes)
+        self.list_additional.setEnabled(False)
+
+        self.chk_need_more.toggled.connect(self.list_additional.setEnabled)
+
+        layout2.addWidget(self.chk_need_more)
+        layout2.addWidget(self.list_additional)
+        self.page_additional.setLayout(layout2)
+
+        self.addPage(self.page_residence)
+        self.addPage(self.page_additional)
+
+    def get_data(self) -> Dict[str, Any]:
+        """Return the configured settings."""
+        residence = self.combo_residence.currentText()
+        selected_codes = [residence]
+
+        if self.chk_need_more.isChecked():
+            for item in self.list_additional.selectedItems():
+                txt = item.text()
+                if txt != residence:
+                    selected_codes.append(txt)
+
+        # Sort to keep it tidy, but keep residence first?
+        # User requested residence as default, so we just need to know which one
+        # is default.
+        # The list order in combo box usually matters less if we set current index.
+        # But let's sort the additional ones.
+        selected_codes = sorted(list(set(selected_codes)))  # Remove duplicates and sort
+
+        return {"default_country": residence, "country_codes": selected_codes}
