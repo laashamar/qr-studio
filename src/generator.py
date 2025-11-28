@@ -18,8 +18,8 @@ from PySide6.QtWidgets import (
     QGroupBox,
     QHBoxLayout,
     QLabel,
-    QLineEdit,
     QMessageBox,
+    QPlainTextEdit,
     QPushButton,
     QSpinBox,
     QStackedWidget,
@@ -68,8 +68,11 @@ class GeneratorTab(QWidget):
         self.content_stack = QStackedWidget()
 
         # Page 0: Text Input
-        self.text_input = QLineEdit()
+        self.text_input = QPlainTextEdit()
         self.text_input.setPlaceholderText("Enter URL or text...")
+        self.text_input.setMaximumHeight(
+            80
+        )  # Begrenser høyden for et ryddigere utseende
         self.text_input.textChanged.connect(self.on_text_changed)
         self.content_stack.addWidget(self.text_input)
 
@@ -214,7 +217,7 @@ class GeneratorTab(QWidget):
 
         # Determine content based on type
         if qr_type_key == config.QR_TYPE_TEXT:
-            text = self.text_input.text().strip()
+            text = self.text_input.toPlaintext().strip()
             if text:
                 content = text
         elif self.raw_data:
