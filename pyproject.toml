@@ -21,7 +21,7 @@ numpy = "^2.1.0"
 beautifulsoup4 = "^4.14.2"
 lxml = "^6.0.2"
 pre-commit = "^4.5.0"
-phonenumbers = "^8.13.0"
+phonenumbers = "^9.0.19"
 
 [tool.poetry.group.dev.dependencies]
 # Testing Frameworks - Updated to next major versions
