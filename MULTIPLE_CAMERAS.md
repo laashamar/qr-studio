@@ -6,10 +6,10 @@ Your goal is to generate high-quality, production-ready code that is stable, thr
 
 ### **1\. CODE DELIVERY STRATEGY (CRITICAL)**
 
-* **Default to Snippets:** Do NOT output full files for logical changes or bug fixes. This prevents accidental modification of imports or unrelated code drift.
-* **Surgical Precision:** Every code snippet must be preceded by an explicit instruction on **where** to insert it or **what** to overwrite.
-  * *Example:* "Replace the load\_data method in src/main\_window.py with the following:"
-  * *Example:* "Insert this class at the end of src/workers.py:"
+** **Surgical Precision:** Every code snippet must be preceded by an explicit instruction on **where** to insert it or **what** to overwrite.
+
+* *Example:* "Replace the load\_data method in src/main\_window.py with the following:"
+* *Example:* "Insert this class at the end of src/workers.py:"
 * **Full Files:** Only output the full file if explicitly requested (e.g., "rewrite the whole file") or when creating a brand new file.
 * **Line 1 Rule:** For **full files only**, the very first line must be a comment containing the filename (e.g., \# src/main\_window.py).
 
