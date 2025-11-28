@@ -13,7 +13,7 @@ Powered by the **Segno** library, the generator module prioritizes mathematical 
 * **Asynchronous Architecture:** Uses QThreadPool and QRunnable to ensure the UI never freezes during generation or file saving.
 * **Vector Output:** Generates scalable SVG files perfect for professional print and high-DPI displays.
 * **Customization:** Granular control over error correction levels (L, M, Q, H), colors, and borders.
-* **Versatile Inputs:** Supports plain text, URLs, Wi-Fi credentials, and vCard data.
+* **Versatile Inputs:** Supports plain text, URLs, Wi-Fi credentials, vCard data, Email, Phone, and SMS.
 
 ### **2\. The Reader (Real-Time Computer Vision)**
 
@@ -87,20 +87,6 @@ poetry run pytest tests/integration
 qr-studio/
 ├── .github/
 │   └── workflows/          \# CI/CD pipelines (GitHub Actions)
-├── src/
-│   ├── \_\_init\_\_.py
-│   ├── main.py             \# Application entry point (Bootstrapping)
-│   ├── window.py           \# Main GUI definition and layout
-│   ├── generator.py        \# QR Generation UI (View)
-│   ├── workers.py          \# Async Logic & I/O (Controller/Model)
-│   ├── reader.py           \# QR Reader UI & Camera Logic
-│   └── config.py           \# Configuration Constants
-├── tests/
-│   ├── conftest.py         \# Pytest hooks (Report rotation/Auto-open)
-│   ├── unit/               \# Isolated unit tests
-│   ├── integration/        \# Component integration tests
-│   └── e2e/                \# End-to-End / System tests
-├── .pre-commit-config.yaml \# Git hooks configuration
 ├── pyproject.toml          \# Poetry configuration and dependency lock
 └── README.md               \# Project documentation
 
