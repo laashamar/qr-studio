@@ -1,0 +1,9 @@
+# .github/dependabot.yml
+
+version: 2
+updates:
+  - package-ecosystem: "pip" # Sets the package ecosystem to Python (PIP)
+    directory: "/" # Looks in the root directory for manifest files (pyproject.toml)
+
+    schedule:
+      interval: "weekly" # Checks for version updates weekly
