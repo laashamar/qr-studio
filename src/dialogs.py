@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (
     QDialogButtonBox,
     QFormLayout,
     QLineEdit,
+    QMessageBox,
     QTextEdit,
     QVBoxLayout,
 )
@@ -42,15 +43,8 @@ class BaseQRDialog(QDialog):
         try:
             self.get_data()  # This should raise ValueError if invalid
             super().accept()
-        except ValueError:
-            # In a real app, show a message box here.
-            # For now, we rely on the fact that get_data checks validity.
-            # We could add a status label to the dialog.
-            # Let's add a simple error handling mechanism if needed,
-            # but for this task, the requirement is strict validation.
-            # We will just print to console for now or maybe set window title to error?
-            # Better: Add an error label to the layout.
-            pass
+        except ValueError as e:
+            QMessageBox.warning(self, "Validation Error", str(e))
 
 
 class WifiDialog(BaseQRDialog):
@@ -60,17 +54,39 @@ class WifiDialog(BaseQRDialog):
         self.password_input = QLineEdit()
         self.password_input.setEchoMode(QLineEdit.Password)
         self.encryption_combo = QComboBox()
-        self.encryption_combo.addItems(["WPA", "WEP", "nopass"])
+        self.encryption_combo.addItems(list(config.WIFI_ENCRYPTION_OPTS.keys()))
+        self.encryption_combo.currentTextChanged.connect(self.check_security_risk)
 
         self.form_layout.addRow("SSID:", self.ssid_input)
-        self.form_layout.addRow("Password:", self.password_input)
         self.form_layout.addRow("Encryption:", self.encryption_combo)
+        self.form_layout.addRow("Password:", self.password_input)
+
+    def check_security_risk(self, text):
+        if text == "Not Encrypted":
+            msg = QMessageBox(self)
+            msg.setIcon(QMessageBox.Icon.Warning)
+            msg.setWindowTitle("Security Risk")
+            msg.setText("Do you really want to expose your guests to danger?")
+
+            # Custom Buttons
+            btn_protect = msg.addButton("I' Protect", QMessageBox.ButtonRole.RejectRole)
+            # We assign the button to a variable to ensure it's added,
+            # even if we don't use the variable directly.
+            _ = msg.addButton("Hackers Welcome", QMessageBox.ButtonRole.AcceptRole)
+
+            msg.exec()
+
+            if msg.clickedButton() == btn_protect:
+                # Revert to WPA/WPA2 (index 0 usually)
+                self.encryption_combo.setCurrentIndex(0)
 
     def get_data(self) -> Dict[str, Any]:
+        enc_label = self.encryption_combo.currentText()
+        enc_value = config.WIFI_ENCRYPTION_OPTS.get(enc_label, config.WIFI_ENC_WPA)
         return validators.validate_wifi(
             self.ssid_input.text(),
             self.password_input.text(),
-            self.encryption_combo.currentText(),
+            enc_value,
         )
 
 
@@ -103,41 +119,56 @@ class EmailDialog(BaseQRDialog):
         self.form_layout.addRow("Body:", self.body_input)
 
     def get_data(self) -> Dict[str, Any]:
-        email = validators.validate_email(self.email_input.text())
-        return {
-            "email": email,
-            "subject": self.subject_input.text(),
-            "body": self.body_input.toPlainText(),
-        }
+        return validators.validate_email_payload(
+            self.email_input.text(),
+            self.subject_input.text(),
+            self.body_input.toPlainText(),
+        )
 
 
 class PhoneDialog(BaseQRDialog):
     def __init__(self, parent=None):
         super().__init__(parent, "Phone Number")
-        self.region_input = QLineEdit()
-        self.region_input.setPlaceholderText("Region Code (e.g., US, NO)")
+        self.region_combo = QComboBox()
+        # Common regions, could be expanded or moved to config
+        self.region_combo.addItems(["NO (+47)", "US (+1)", "GB (+44)", "DE (+49)"])
+        self.region_combo.setEditable(True)  # Allow custom regions
         self.number_input = QLineEdit()
 
-        self.form_layout.addRow("Region:", self.region_input)
+        self.form_layout.addRow("Region:", self.region_combo)
         self.form_layout.addRow("Number:", self.number_input)
 
     def get_data(self) -> Dict[str, Any]:
-        region = self.region_input.text().upper() if self.region_input.text() else None
+        # Extract region code from combo (e.g. "NO (+47)" -> "NO")
+        # Or just pass None and let phonenumbers handle it if full number provided
+        region_text = self.region_combo.currentText()
+        region = region_text.split(" ")[0] if " " in region_text else region_text
+
+        # If user typed a manual code that doesn't look like a region code,
+        # we might want to be careful.
+        # But validators.validate_phone handles region=None.
+
         return {"phone": validators.validate_phone(self.number_input.text(), region)}
 
 
 class SMSDialog(BaseQRDialog):
     def __init__(self, parent=None):
         super().__init__(parent, "Send SMS")
+        self.region_combo = QComboBox()
+        self.region_combo.addItems(["NO (+47)", "US (+1)", "GB (+44)", "DE (+49)"])
+        self.region_combo.setEditable(True)
         self.phone_input = QLineEdit()
         self.message_input = QTextEdit()
 
+        self.form_layout.addRow("Region:", self.region_combo)
         self.form_layout.addRow("Phone:", self.phone_input)
         self.form_layout.addRow("Message:", self.message_input)
 
     def get_data(self) -> Dict[str, Any]:
-        # Reuse phone validator
-        phone = validators.validate_phone(self.phone_input.text())
+        region_text = self.region_combo.currentText()
+        region = region_text.split(" ")[0] if " " in region_text else region_text
+
+        phone = validators.validate_phone(self.phone_input.text(), region)
         return {"phone": phone, "message": self.message_input.toPlainText()}
 
 

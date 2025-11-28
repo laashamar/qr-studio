@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPushButton,
     QSpinBox,
+    QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -63,22 +64,21 @@ class GeneratorTab(QWidget):
         self.type_combo.currentIndexChanged.connect(self.on_type_changed)
         input_form.addRow("Type:", self.type_combo)
 
-        # Summary / Display
-        self.lbl_summary = QLineEdit()
-        self.lbl_summary.setReadOnly(True)
-        self.lbl_summary.setPlaceholderText("No content set")
-        input_form.addRow("Data:", self.lbl_summary)
+        # Dynamic Content Area
+        self.content_stack = QStackedWidget()
 
-        # Edit Button (for complex types)
-        self.btn_edit = QPushButton("Edit Content")
-        self.btn_edit.clicked.connect(self.open_input_dialog)
-        input_form.addRow("", self.btn_edit)
-
-        # Direct Text Input (for simple text)
+        # Page 0: Text Input
         self.text_input = QLineEdit()
         self.text_input.setPlaceholderText("Enter URL or text...")
         self.text_input.textChanged.connect(self.on_text_changed)
-        input_form.addRow("Text:", self.text_input)
+        self.content_stack.addWidget(self.text_input)
+
+        # Page 1: Edit Button (for complex types)
+        self.btn_edit = QPushButton("Edit Details...")
+        self.btn_edit.clicked.connect(self.open_input_dialog)
+        self.content_stack.addWidget(self.btn_edit)
+
+        input_form.addRow("Input:", self.content_stack)
 
         config_layout.addWidget(input_group)
 
@@ -100,7 +100,7 @@ class GeneratorTab(QWidget):
         self.help_button.setStyleSheet(
             """
             QPushButton {
-                background-color: black;
+                background-color: Deep Gray;
                 color: white;
                 border-radius: 12px;
                 font-weight: bold;
@@ -176,23 +176,20 @@ class GeneratorTab(QWidget):
         self.lbl_preview.setText("Enter content to generate QR")
         self.lbl_preview.setPixmap(QPixmap())
         self.btn_save.setEnabled(False)
-        self.lbl_summary.clear()
         self.text_input.clear()
 
-        # Toggle visibility
+        # Toggle visibility via Stack
         if qr_type_key == config.QR_TYPE_TEXT:
-            self.text_input.setVisible(True)
-            self.btn_edit.setVisible(False)
-            self.lbl_summary.setVisible(False)
+            self.content_stack.setCurrentIndex(0)
         else:
-            self.text_input.setVisible(False)
-            self.btn_edit.setVisible(True)
-            self.lbl_summary.setVisible(True)
+            self.content_stack.setCurrentIndex(1)
+            # Auto-trigger dialog
+            self.open_input_dialog()
 
     @Slot()
     def on_text_changed(self):
         """Handle text input changes for simple text type."""
-        if self.text_input.isVisible():
+        if self.content_stack.currentIndex() == 0:
             self.schedule_preview_refresh()
 
     @Slot()
@@ -207,7 +204,6 @@ class GeneratorTab(QWidget):
         dialog = dialog_class(parent=self)
         if dialog.exec():
             self.raw_data = dialog.get_data()
-            self.lbl_summary.setText(str(self.raw_data))
             self.schedule_preview_refresh()
 
     @Slot()

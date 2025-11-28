@@ -45,16 +45,40 @@ def validate_wifi(ssid: str, password: str, encryption: str) -> dict:
     Validate Wi-Fi credentials.
     Returns a dictionary with validated fields if valid, otherwise raises ValueError.
     """
-    if not ssid:
-        raise ValueError("SSID cannot be empty.")
+    if not ssid.strip():
+        raise ValueError("SSID is required.")
 
     if len(ssid.encode("utf-8")) > 32:
         raise ValueError("SSID must be 32 bytes or less.")
 
-    if encryption in ["WPA", "WEP"] and not password:
-        raise ValueError(f"Password is required for {encryption} encryption.")
+    if encryption != "nopass":
+        if not password:
+            raise ValueError(f"Password is required for {encryption} encryption.")
+        if len(password) < 8:
+            raise ValueError("Password must be at least 8 characters.")
 
     return {"ssid": ssid, "password": password, "encryption": encryption}
+
+
+def validate_email_payload(email: str, subject: str, body: str) -> dict:
+    """
+    Validate email payload fields and total length.
+    Returns a dictionary with validated fields if valid, otherwise raises ValueError.
+    """
+    valid_email = validate_email(email)
+
+    if len(subject.strip()) < 3:
+        raise ValueError("Subject must be at least 3 characters.")
+
+    # Payload calculation for length check
+    # Note: simplistic estimation, actual QR might vary slightly due to encoding
+    payload = f"mailto:{valid_email}?subject={subject}&body={body}"
+    if len(payload) > 1000:
+        raise ValueError(
+            f"Content too large ({len(payload)}/1000 chars). Reduce body length."
+        )
+
+    return {"email": valid_email, "subject": subject, "body": body}
 
 
 def validate_vcard_fields(name: str, email: str = None, phone: str = None) -> dict:
