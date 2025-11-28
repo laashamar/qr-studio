@@ -3,6 +3,7 @@ import pytest
 
 from src.utils.validators import (
     validate_email,
+    validate_email_payload,
     validate_phone,
     validate_vcard_fields,
     validate_wifi,
@@ -59,7 +60,7 @@ def test_validate_wifi_valid():
 
 
 def test_validate_wifi_invalid():
-    with pytest.raises(ValueError, match="SSID cannot be empty"):
+    with pytest.raises(ValueError, match="SSID is required"):
         validate_wifi("", "pass", "WPA")
 
     with pytest.raises(ValueError, match="SSID must be 32 bytes or less"):
@@ -88,3 +89,28 @@ def test_validate_vcard_invalid():
 
     with pytest.raises(ValueError):
         validate_vcard_fields("John", phone="not-a-number")
+
+
+def test_validate_wifi_password_length():
+    with pytest.raises(ValueError, match="Password must be at least 8 characters"):
+        validate_wifi("MyNet", "short", "WPA")
+
+
+def test_validate_email_payload_valid():
+    data = validate_email_payload("user@example.com", "Subject", "Body content")
+    assert data == {
+        "email": "user@example.com",
+        "subject": "Subject",
+        "body": "Body content",
+    }
+
+
+def test_validate_email_payload_invalid():
+    # Subject too short
+    with pytest.raises(ValueError, match="Subject must be at least 3 characters"):
+        validate_email_payload("user@example.com", "Hi", "Body")
+
+    # Payload too long
+    long_body = "A" * 1000
+    with pytest.raises(ValueError, match="Content too large"):
+        validate_email_payload("user@example.com", "Subject", long_body)
