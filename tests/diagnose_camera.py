@@ -26,15 +26,15 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-# --- Imports & Dependencies ---
 try:
-    from src import vision  # noqa: E402
+    from src import config, vision  # noqa: E402
 except ImportError as e:
     print(f"Critical Error: Could not import application modules. {e}")
     sys.exit(1)
 
 # --- Configuration: Logging ---
-LOG_FILENAME = "camera_diagnostic.log"
+# Use config for filename
+LOG_FILENAME = config.DIAGNOSTIC_LOG_FILENAME
 
 logging.basicConfig(
     level=logging.INFO,
@@ -53,7 +53,12 @@ class CameraStream:
     On Windows, forces cv2.CAP_DSHOW for faster initialization.
     """
 
-    def __init__(self, src: int, width: int = 640, height: int = 480):
+    def __init__(
+        self,
+        src: int,
+        width: int = config.CAMERA_DEFAULT_WIDTH,
+        height: int = config.CAMERA_DEFAULT_HEIGHT,
+    ):
         self.src = src
         # Force DirectShow on Windows for better hot-plug performance
         backend = cv2.CAP_DSHOW if sys.platform == "win32" else cv2.CAP_ANY
@@ -83,8 +88,13 @@ class CameraStream:
                 self.frame = frame
 
             if not grabbed:
-                # If stream fails (unplugged), stop the loop
-                self.stop()
+                # If stream fails, exit loop immediately.
+                # Do NOT call self.stop() here to avoid deadlocking on thread.join()
+                self.stopped = True
+                break
+
+        # Ensure stream is released when thread exits
+        self.stream.release()
 
     def read(self):
         """Returns the most recent frame thread-safely."""
@@ -109,8 +119,8 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument(
         "--max-cameras",
         type=int,
-        default=5,
-        help="Maximum camera index to scan (default: 5)",
+        default=config.MAX_CAMERA_INDEX_CHECK,
+        help=f"Maximum camera index to scan (default: {config.MAX_CAMERA_INDEX_CHECK})",
     )
     parser.add_argument(
         "--interval",
@@ -119,13 +129,16 @@ def parse_arguments() -> argparse.Namespace:
         help="Scan interval in seconds (default: 2.0)",
     )
     parser.add_argument(
-        "--width", type=int, default=640, help="Camera width resolution (default: 640)"
+        "--width",
+        type=int,
+        default=config.CAMERA_DEFAULT_WIDTH,
+        help=f"Camera width resolution (default: {config.CAMERA_DEFAULT_WIDTH})",
     )
     parser.add_argument(
         "--height",
         type=int,
-        default=480,
-        help="Camera height resolution (default: 480)",
+        default=config.CAMERA_DEFAULT_HEIGHT,
+        help=f"Camera height resolution (default: {config.CAMERA_DEFAULT_HEIGHT})",
     )
     parser.add_argument("--debug", action="store_true", help="Enable debug logging")
 
