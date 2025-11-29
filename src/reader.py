@@ -9,6 +9,7 @@ import cv2
 from PySide6.QtCore import Qt, QThreadPool, Signal, Slot
 from PySide6.QtGui import QGuiApplication, QImage, QPixmap
 from PySide6.QtWidgets import (
+    QComboBox,
     QGroupBox,
     QHBoxLayout,
     QLabel,
@@ -94,6 +95,82 @@ class CameraWorker(SafeRunnable):
         self.is_running = False
 
 
+class CameraDetectorWorkerSignals(BaseWorkerSignals):
+    """
+    Signals for the CameraDetectorWorker.
+    """
+
+    result = Signal(list)
+
+
+class CameraDetectorWorker(SafeRunnable):
+    """
+    Worker thread to synchronously probe for available camera indices.
+    """
+
+    def __init__(self):
+        super().__init__()
+        self.signals = CameraDetectorWorkerSignals()
+
+    def work(self):
+        """
+        Probes indices 0 up to MAX_CAMERA_INDEX_CHECK for available devices.
+        Returns a list of (display_name, index) for available cameras.
+        """
+        available_cameras = []
+        max_index = config.MAX_CAMERA_INDEX_CHECK
+        # We intentionally try CAP_DSHOW first for Windows stability,
+        # but keep it general for others as a fallback.
+        preferred_api = cv2.CAP_DSHOW
+
+        # Suppress OpenCV logging to avoid console spam during probing
+        old_log_level = None
+        try:
+            if hasattr(cv2, "utils") and hasattr(cv2.utils, "logging"):
+                old_log_level = cv2.utils.logging.getLogLevel()
+                cv2.utils.logging.setLogLevel(cv2.utils.logging.LOG_LEVEL_SILENT)
+        except AttributeError:
+            pass
+
+        try:
+            consecutive_failures = 0
+            # Stop if we hit 3 consecutive empty indices to speed up startup
+            max_consecutive_failures = 3
+
+            for i in range(max_index):
+                # Try with the preferred API first, then default
+                cap = cv2.VideoCapture(i, preferred_api)
+                if not cap.isOpened():
+                    cap.release()
+                    # Try again with default backend if preferred failed
+                    cap = cv2.VideoCapture(i)
+
+                if cap.isOpened():
+                    # Note: OpenCV doesn't give a friendly name, so we construct one.
+                    name = f"Camera {i}"
+                    if i == config.DEFAULT_CAMERA_INDEX:
+                        name += " (Default / Built-in)"
+
+                    available_cameras.append((name, i))
+                    cap.release()
+                    consecutive_failures = 0
+                else:
+                    cap.release()
+                    consecutive_failures += 1
+
+                if consecutive_failures >= max_consecutive_failures:
+                    break
+        finally:
+            # Restore original log level if we changed it
+            if old_log_level is not None:
+                try:
+                    cv2.utils.logging.setLogLevel(old_log_level)
+                except AttributeError:
+                    pass
+
+        self.signals.result.emit(available_cameras)
+
+
 class ReaderTab(QWidget):
     """
     UI for the QR Reader.
@@ -104,7 +181,9 @@ class ReaderTab(QWidget):
         super().__init__()
         self.threadpool = QThreadPool()
         self.camera_worker = None
+        self.available_cameras = []  # Stores (display_name, index)
         self.init_ui()
+        self.start_camera_detection()
 
     def init_ui(self):
         """Setup the user interface layout."""
@@ -129,8 +208,17 @@ class ReaderTab(QWidget):
 
         # Controls under the feed
         controls_layout = QHBoxLayout()
+
+        # Camera Selection Dropdown
+        self.camera_combo = QComboBox()
+        self.camera_combo.setToolTip("Select the camera device to use.")
+        self.camera_combo.addItem("Searching for cameras...")
+        self.camera_combo.setEnabled(False)
+        controls_layout.addWidget(self.camera_combo)
+
         self.btn_start = QPushButton("Start Camera")
         self.btn_start.clicked.connect(self.start_camera)
+        self.btn_start.setEnabled(False)  # Disabled until camera list found
 
         self.btn_stop = QPushButton("Stop Camera")
         self.btn_stop.clicked.connect(self.stop_camera)
@@ -158,13 +246,50 @@ class ReaderTab(QWidget):
 
         main_layout.addWidget(result_panel, stretch=1)
 
+    def start_camera_detection(self):
+        """Starts the asynchronous worker to find available camera devices."""
+        detector = CameraDetectorWorker()
+        detector.signals.result.connect(self.handle_camera_detection)
+        detector.signals.error.connect(self.handle_error)
+        self.threadpool.start(detector)
+
+    @Slot(list)
+    def handle_camera_detection(self, camera_list: list):
+        """Populates the camera selection dropdown with detected cameras."""
+        self.available_cameras = camera_list
+        self.camera_combo.clear()
+        self.camera_combo.setEnabled(False)
+
+        if not camera_list:
+            self.camera_combo.addItem("No cameras found")
+            self.lbl_feed.setText("No cameras detected.")
+            return
+
+        # Populate combo box with name (as text) and index (as data)
+        for name, index in camera_list:
+            self.camera_combo.addItem(name, userData=index)
+
+        # Select the first detected camera and enable controls
+        self.camera_combo.setCurrentIndex(0)
+        self.camera_combo.setEnabled(True)
+        self.btn_start.setEnabled(True)
+        self.lbl_feed.setText("Ready to start camera.")
+
     @Slot()
     def start_camera(self):
         """Starts the camera worker."""
-        if self.camera_worker is not None:
+        if self.camera_worker is not None or not self.available_cameras:
             return
 
-        self.camera_worker = CameraWorker()
+        # Get the selected camera index from the combo box data
+        selected_index = self.camera_combo.currentData()
+        if selected_index is None:
+            QMessageBox.warning(
+                self, "Camera Error", "No camera selected or available."
+            )
+            return
+
+        self.camera_worker = CameraWorker(camera_index=selected_index)
         self.camera_worker.signals.frame_captured.connect(self.update_feed)
         self.camera_worker.signals.code_detected.connect(self.handle_detection)
         self.camera_worker.signals.error.connect(self.handle_error)
@@ -174,7 +299,8 @@ class ReaderTab(QWidget):
 
         self.btn_start.setEnabled(False)
         self.btn_stop.setEnabled(True)
-        self.lbl_feed.setText("Starting Camera...")
+        self.camera_combo.setEnabled(False)
+        self.lbl_feed.setText(f"Starting {self.camera_combo.currentText()}...")
 
     @Slot()
     def stop_camera(self):
@@ -209,6 +335,8 @@ class ReaderTab(QWidget):
         """Resets UI when camera stops."""
         self.btn_start.setEnabled(True)
         self.btn_stop.setEnabled(False)
+        if self.available_cameras:
+            self.camera_combo.setEnabled(True)
         self.lbl_feed.clear()
         self.lbl_feed.setText("Camera Off")
 

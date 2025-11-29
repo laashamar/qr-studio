@@ -93,6 +93,7 @@ HELP_FILE_PATH = (
 
 # --- Hardware Settings ---
 DEFAULT_CAMERA_INDEX = 0
+MAX_CAMERA_INDEX_CHECK = 10
 
 # --- Report Palette (Strict) ---
 PALETTE_BACKGROUND = "#222831"  # Deep Grey
