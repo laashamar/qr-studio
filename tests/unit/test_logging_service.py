@@ -43,10 +43,12 @@ def test_thread_safety(reset_singleton):
 
 
 @patch("src.logging_service.RotatingFileHandler")
-@patch("src.logging_service.platformdirs.user_data_dir")
-def test_handlers_setup(mock_user_data_dir, mock_handler, reset_singleton):
+@patch("src.logging_service.config.LOG_DIR")
+def test_handlers_setup(mock_log_dir, mock_handler, reset_singleton):
     """Test that handlers are set up correctly and only once."""
-    mock_user_data_dir.return_value = "/tmp/qrstudio"
+    # Mock the Path object behavior
+    mock_log_dir.mkdir.return_value = None
+    mock_log_dir.__truediv__.return_value = "dummy_log_file"
 
     # First initialization
     logger = QRLogger()
