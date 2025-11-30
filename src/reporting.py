@@ -13,7 +13,7 @@ from typing import Tuple
 
 from bs4 import BeautifulSoup
 
-from src import config
+from src import config, styles
 from src.logging_service import QRLogger
 
 # Configure logging for CI visibility
@@ -118,7 +118,7 @@ def _inject_navigation(html_path: Path, coverage_folder_name: str) -> None:
     # 1. Inject CSS
     if soup.head:
         style_tag = soup.new_tag("style")
-        style_tag.string = config.REPORT_CSS
+        style_tag.string = styles.REPORT_CSS
         soup.head.append(style_tag)
 
     # 2. Analyze Log Health for Smart Button
@@ -159,9 +159,12 @@ def _inject_navigation(html_path: Path, coverage_folder_name: str) -> None:
     cov_button = soup.new_tag(
         "a",
         href=f"./{coverage_folder_name}/index.html",
-        attrs={"class": "qr-button"},
+        attrs={"class": "qr-button cov-btn"},
     )
     cov_button.string = "View Coverage"
+    cov_icon = soup.new_tag("span", attrs={"class": "icon"})
+    cov_icon.string = "📊"  # Chart icon
+    cov_button.append(cov_icon)
 
     # 5. Insert Buttons (Order: Log | Coverage)
     # Insert at top of body or specific summary div if available

@@ -28,6 +28,31 @@ if str(PROJECT_ROOT) not in sys.path:
 # --- Fixtures ---
 
 
+@pytest.fixture(autouse=True, scope="session")
+def mock_app_dirs(tmp_path_factory):
+    """
+    Configure test paths for hybrid persistence:
+    1. LOG_DIR -> Temporary (Ensures clean log for every run, 0 errors).
+    2. USER_DATA_DIR -> Real (Ensures HTML report exists after test finishes).
+    """
+    # Create a fresh temp directory for this test session's logs
+    temp_log_dir = tmp_path_factory.mktemp("qr_studio_test_logs")
+
+    # Patch the config object directly
+    from src import config
+
+    # OVERRIDE ONLY LOG_DIR
+    # We leave config.USER_DATA_DIR alone so reports are saved to your real
+    # AppData folder and won't be deleted before the browser opens them.
+    config.LOG_DIR = temp_log_dir
+
+    yield
+
+    # No restore needed for LOG_DIR because the process is about to exit,
+    # and we need the reporting hook (which runs after this) to still see
+    # the temp_log_dir to find the correct (clean) log file.
+
+
 @pytest.fixture(scope="session")
 def qapp_cls():
     """
