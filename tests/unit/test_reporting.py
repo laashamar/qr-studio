@@ -79,7 +79,7 @@ def test_inject_navigation_clean_log(tmp_path):
     log_file.write_text("INFO: System started\nINFO: All good", encoding="utf-8")
 
     # Use a real file path for the test context
-    with patch("src.reporting.config.REPORT_CSS", ".qr-button {}"):
+    with patch("src.reporting.styles.REPORT_CSS", ".qr-button {}"):
         _inject_navigation(html_file, "coverage_folder")
 
     content = html_file.read_text(encoding="utf-8")
@@ -104,7 +104,7 @@ def test_inject_navigation_error_log(tmp_path):
         "INFO: Start\nERROR: Camera failed\nCRITICAL: Crash", encoding="utf-8"
     )
 
-    with patch("src.reporting.config.REPORT_CSS", ".qr-button {}"):
+    with patch("src.reporting.styles.REPORT_CSS", ".qr-button {}"):
         _inject_navigation(html_file, "coverage_folder")
 
     content = html_file.read_text(encoding="utf-8")

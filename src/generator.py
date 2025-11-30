@@ -28,7 +28,7 @@ from PySide6.QtWidgets import (
 )
 from segno import helpers
 
-from src import config, dialogs
+from src import config, dialogs, styles
 from src.workers import QRGeneratorWorker, QRSaverWorker
 
 
@@ -155,8 +155,8 @@ class GeneratorTab(QWidget):
         self.lbl_preview = QLabel("Enter text to generate QR")
         self.lbl_preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.lbl_preview.setStyleSheet(
-            f"background-color: {config.PALETTE_CONTAINER}; "
-            f"border: 1px solid {config.PALETTE_ACCENT};"
+            f"background-color: {styles.PALETTE_CONTAINER}; "
+            f"border: 1px solid {styles.PALETTE_ACCENT};"
         )
         self.lbl_preview.setMinimumSize(300, 300)
         preview_layout.addWidget(self.lbl_preview)

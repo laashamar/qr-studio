@@ -20,11 +20,15 @@ def reset_singleton():
     from src import config
 
     logger = logging.getLogger(config.APP_NAME)
-    logger.handlers = []
+    for handler in logger.handlers[:]:
+        handler.close()
+        logger.removeHandler(handler)
 
     yield
     QRLogger._instance = None
-    logger.handlers = []
+    for handler in logger.handlers[:]:
+        handler.close()
+        logger.removeHandler(handler)
 
 
 def test_singleton_pattern(reset_singleton):
