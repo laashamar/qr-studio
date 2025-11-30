@@ -98,6 +98,14 @@ CAMERA_DEFAULT_WIDTH = 640
 CAMERA_DEFAULT_HEIGHT = 480
 DIAGNOSTIC_LOG_FILENAME = "camera_diagnostic.log"
 
+# --- Stability & Logging ---
+LOG_FILENAME = "qr_studio.log"
+WATCHDOG_TIMEOUT_MS = 2000  # Time without frames before warning
+FPS_LOG_INTERVAL_S = 10  # Interval for FPS stats
+MAX_RECONNECT_ATTEMPTS = 3
+RECONNECT_DELAY_MS = 500
+MAX_EMPTY_FRAMES = 5
+
 # --- Report Palette (Strict) ---
 PALETTE_BACKGROUND = "#222831"  # Deep Grey
 PALETTE_CONTAINER = "#393E46"  # Lighter Grey

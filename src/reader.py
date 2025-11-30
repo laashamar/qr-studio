@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
 
 from src import config, vision
 from src.core import BaseWorkerSignals, SafeRunnable
+from src.logging_service import QRLogger
 from src.workers import CameraDiagnosticWorker
 
 
@@ -115,12 +116,14 @@ class CameraDetectorWorker(SafeRunnable):
     def __init__(self):
         super().__init__()
         self.signals = CameraDetectorWorkerSignals()
+        self.logger = QRLogger()
 
     def work(self):
         """
         Probes indices 0 up to MAX_CAMERA_INDEX_CHECK for available devices.
         Returns a list of (display_name, index) for available cameras.
         """
+        self.logger.info("[DEVICE PROBE] Starting camera discovery...")
         available_cameras = []
         max_index = config.MAX_CAMERA_INDEX_CHECK
         # We intentionally try CAP_DSHOW first for Windows stability,
@@ -172,6 +175,8 @@ class CameraDetectorWorker(SafeRunnable):
                 except AttributeError:
                     pass
 
+        # Log the snapshot
+        self.logger.log_hardware_snapshot(available_cameras)
         self.signals.result.emit(available_cameras)
 
 
@@ -255,6 +260,7 @@ class ReaderTab(QWidget):
         self.threadpool = QThreadPool()
         self.camera_worker = None
         self.available_cameras = []  # Stores (display_name, index)
+        self.logger = QRLogger()
         self.init_ui()
         self.start_camera_detection()
 
@@ -354,7 +360,13 @@ class ReaderTab(QWidget):
         self.camera_combo.setCurrentIndex(0)
         self.camera_combo.setEnabled(True)
         self.btn_start.setEnabled(True)
+        self.camera_combo.setEnabled(True)
+        self.btn_start.setEnabled(True)
         self.lbl_feed.setText("Ready to start camera.")
+
+        self.logger.info(
+            f"Camera detection complete. Found {len(camera_list)} devices."
+        )
 
     @Slot()
     def start_camera(self):
@@ -382,6 +394,7 @@ class ReaderTab(QWidget):
         self.btn_stop.setEnabled(True)
         self.camera_combo.setEnabled(False)
         self.lbl_feed.setText(f"Starting {self.camera_combo.currentText()}...")
+        self.logger.info(f"User started Camera Index {selected_index}")
 
     @Slot()
     def stop_camera(self):
@@ -390,6 +403,7 @@ class ReaderTab(QWidget):
             self.camera_worker.stop()
             # The finished signal will handle UI reset
             self.camera_worker = None
+            self.logger.info("User stopped camera.")
 
     @Slot(QImage)
     def update_feed(self, image):
@@ -479,6 +493,7 @@ class ReaderTab(QWidget):
         idx = self.camera_combo.findData(index)
         if idx != -1:
             self.camera_combo.setCurrentIndex(idx)
+            self.logger.info(f"User switched to Camera Index {index}")
 
         self.feed_stack.setCurrentIndex(0)
         self.start_camera()

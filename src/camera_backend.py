@@ -7,10 +7,12 @@ Provides a thread-safe CameraStream class for non-blocking I/O.
 
 import sys
 import threading
+import time
 
 import cv2
 
 from src import config
+from src.logging_service import QRLogger
 
 
 class CameraStream:
@@ -26,18 +28,31 @@ class CameraStream:
         height: int = config.CAMERA_DEFAULT_HEIGHT,
     ):
         self.src = src
-        # Force DirectShow on Windows for better hot-plug performance
-        backend = cv2.CAP_DSHOW if sys.platform == "win32" else cv2.CAP_ANY
-        self.stream = cv2.VideoCapture(src, backend)
+        self.width = width
+        self.height = height
+        self.logger = QRLogger()
 
-        # Set resolution (critical for DSHOW to avoid default low-res)
-        self.stream.set(cv2.CAP_PROP_FRAME_WIDTH, width)
-        self.stream.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
+        self.stream = None
+        self._initialize_stream()
 
-        self.grabbed, self.frame = self.stream.read()
+        self.grabbed = False
+        self.frame = None
+        if self.stream.isOpened():
+            self.grabbed, self.frame = self.stream.read()
+
         self.stopped = False
         self.lock = threading.Lock()
         self.thread = threading.Thread(target=self.update, args=(), daemon=True)
+
+    def _initialize_stream(self):
+        """Initializes the video capture stream."""
+        # Force DirectShow on Windows for better hot-plug performance
+        backend = cv2.CAP_DSHOW if sys.platform == "win32" else cv2.CAP_ANY
+        self.stream = cv2.VideoCapture(self.src, backend)
+
+        # Set resolution (critical for DSHOW to avoid default low-res)
+        self.stream.set(cv2.CAP_PROP_FRAME_WIDTH, self.width)
+        self.stream.set(cv2.CAP_PROP_FRAME_HEIGHT, self.height)
 
     def start(self):
         """Starts the thread to read frames from the video stream."""
@@ -47,20 +62,79 @@ class CameraStream:
 
     def update(self):
         """Thread loop: continuously reads the next available frame."""
-        while not self.stopped:
-            grabbed, frame = self.stream.read()
-            with self.lock:
-                self.grabbed = grabbed
-                self.frame = frame
+        last_frame_time = time.time()
+        empty_frame_count = 0
+        reconnect_attempts = 0
+        frames_processed = 0
+        last_fps_log_time = time.time()
 
-            if not grabbed:
-                # If stream fails, exit loop immediately.
-                # Do NOT call self.stop() here to avoid deadlocking on thread.join()
-                self.stopped = True
-                break
+        while not self.stopped:
+            # Auto-reconnection logic if stream is closed or failed
+            if not self.stream.isOpened():
+                if reconnect_attempts < config.MAX_RECONNECT_ATTEMPTS:
+                    reconnect_attempts += 1
+                    self.logger.error(
+                        f"Connection lost. Attempting reconnection "
+                        f"(Attempt {reconnect_attempts}/"
+                        f"{config.MAX_RECONNECT_ATTEMPTS})..."
+                    )
+                    time.sleep(config.RECONNECT_DELAY_MS / 1000.0)
+                    self._initialize_stream()
+                    continue
+                else:
+                    self.logger.critical(
+                        f"Failed to reconnect to camera {self.src} after "
+                        f"{config.MAX_RECONNECT_ATTEMPTS} attempts."
+                    )
+                    self.stopped = True
+                    break
+
+            try:
+                grabbed, frame = self.stream.read()
+            except Exception as e:
+                self.logger.error(f"Error reading frame: {e}")
+                grabbed = False
+                frame = None
+
+            # Watchdog: Check time since last valid frame
+            current_time = time.time()
+            if current_time - last_frame_time > (config.WATCHDOG_TIMEOUT_MS / 1000.0):
+                self.logger.warning(
+                    f"Watchdog: Stream stalled for "
+                    f"{current_time - last_frame_time:.2f}s"
+                )
+                # We don't force reconnect here yet, just warn as per spec
+
+            if grabbed:
+                with self.lock:
+                    self.grabbed = grabbed
+                    self.frame = frame
+
+                last_frame_time = current_time
+                empty_frame_count = 0
+                reconnect_attempts = 0  # Reset on success
+                frames_processed += 1
+            else:
+                empty_frame_count += 1
+                if empty_frame_count > config.MAX_EMPTY_FRAMES:
+                    self.logger.warning(
+                        f"Consecutive empty frames: {empty_frame_count}"
+                    )
+
+                # Trigger recovery sequence
+                self.stream.release()
+                continue
+
+            # FPS Logging
+            if current_time - last_fps_log_time > config.FPS_LOG_INTERVAL_S:
+                fps = frames_processed / (current_time - last_fps_log_time)
+                self.logger.info(f"Camera {self.src} FPS: {fps:.2f}")
+                frames_processed = 0
+                last_fps_log_time = current_time
 
         # Ensure stream is released when thread exits
-        self.stream.release()
+        if self.stream:
+            self.stream.release()
 
     def read(self):
         """Returns the most recent frame thread-safely."""
