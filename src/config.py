@@ -7,10 +7,18 @@ Centralizes all hardcoded values to ensure easy maintenance and consistency.
 
 import pathlib
 
+import platformdirs
+
 # --- Window Settings ---
 WINDOW_TITLE = "QR Studio"
 WINDOW_DEFAULT_WIDTH = 800
 WINDOW_DEFAULT_HEIGHT = 600
+
+# --- App Data Paths ---
+APP_NAME = "QR-Studio"
+USER_DATA_DIR = pathlib.Path(platformdirs.user_data_dir(APP_NAME))
+LOG_DIR = USER_DATA_DIR
+
 
 # --- QR Generator Settings ---
 # Mapping for Segno error levels
@@ -86,7 +94,6 @@ VISION_BBOX_THICKNESS = 3
 
 # --- Reporting Settings ---
 MAX_REPORT_HISTORY = 10
-APP_NAME = "QR-Studio"
 HELP_FILE_PATH = (
     pathlib.Path(__file__).parent.parent / ".resources" / "tooltip_error.html"
 )

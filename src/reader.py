@@ -8,12 +8,12 @@ Handles camera access, video streaming, and QR code detection.
 import cv2
 from PySide6.QtCore import Qt, QThreadPool, Signal, Slot
 from PySide6.QtGui import QGuiApplication, QImage, QPixmap
+from PySide6.QtMultimedia import QMediaDevices
 from PySide6.QtWidgets import (
     QComboBox,
     QGroupBox,
     QHBoxLayout,
     QLabel,
-    QMessageBox,
     QProgressBar,
     QPushButton,
     QStackedWidget,
@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
 from src import config, vision
 from src.core import BaseWorkerSignals, SafeRunnable
 from src.logging_service import QRLogger
+from src.settings import SettingsManager
 from src.workers import CameraDiagnosticWorker
 
 
@@ -110,7 +111,8 @@ class CameraDetectorWorkerSignals(BaseWorkerSignals):
 
 class CameraDetectorWorker(SafeRunnable):
     """
-    Worker thread to synchronously probe for available camera indices.
+    Worker thread to enumerate available cameras using Qt Multimedia.
+    This provides actual device names and avoids triggering the camera hardware light.
     """
 
     def __init__(self):
@@ -120,63 +122,38 @@ class CameraDetectorWorker(SafeRunnable):
 
     def work(self):
         """
-        Probes indices 0 up to MAX_CAMERA_INDEX_CHECK for available devices.
+        Queries the OS for video input devices via QMediaDevices.
         Returns a list of (display_name, index) for available cameras.
         """
-        self.logger.info("[DEVICE PROBE] Starting camera discovery...")
+        self.logger.info("[DEVICE PROBE] Requesting camera list from OS via Qt...")
         available_cameras = []
-        max_index = config.MAX_CAMERA_INDEX_CHECK
-        # We intentionally try CAP_DSHOW first for Windows stability,
-        # but keep it general for others as a fallback.
-        preferred_api = cv2.CAP_DSHOW
-
-        # Suppress OpenCV logging to avoid console spam during probing
-        old_log_level = None
-        try:
-            if hasattr(cv2, "utils") and hasattr(cv2.utils, "logging"):
-                old_log_level = cv2.utils.logging.getLogLevel()
-                cv2.utils.logging.setLogLevel(cv2.utils.logging.LOG_LEVEL_SILENT)
-        except AttributeError:
-            pass
 
         try:
-            consecutive_failures = 0
-            # Stop if we hit 3 consecutive empty indices to speed up startup
-            max_consecutive_failures = 3
+            # QMediaDevices.videoInputs() returns a list of QCameraDevice objects
+            # independent of active hardware connection.
+            cameras = QMediaDevices.videoInputs()
 
-            for i in range(max_index):
-                # Try with the preferred API first, then default
-                cap = cv2.VideoCapture(i, preferred_api)
-                if not cap.isOpened():
-                    cap.release()
-                    # Try again with default backend if preferred failed
-                    cap = cv2.VideoCapture(i)
+            for i, camera_device in enumerate(cameras):
+                # .description() gives the friendly OS name (e.g. "Logitech Brio")
+                description = camera_device.description()
 
-                if cap.isOpened():
-                    # Note: OpenCV doesn't give a friendly name, so we construct one.
-                    name = f"Camera {i}"
-                    if i == config.DEFAULT_CAMERA_INDEX:
-                        name += " (Default / Built-in)"
+                # We construct a display string with the name and index.
+                # Assumption: Qt list order corresponds to OpenCV indices (0, 1, 2...).
+                # This is standard behavior on Windows/Linux.
+                display_name = f"{description} (Camera {i})"
 
-                    available_cameras.append((name, i))
-                    cap.release()
-                    consecutive_failures = 0
-                else:
-                    cap.release()
-                    consecutive_failures += 1
+                available_cameras.append((display_name, i))
 
-                if consecutive_failures >= max_consecutive_failures:
-                    break
-        finally:
-            # Restore original log level if we changed it
-            if old_log_level is not None:
-                try:
-                    cv2.utils.logging.setLogLevel(old_log_level)
-                except AttributeError:
-                    pass
+        except Exception as e:
+            self.logger.error(f"Error listing cameras via Qt: {e}")
+            # Even if empty, we emit the list so the UI can handle the
+            # 'No cameras' state
 
-        # Log the snapshot
-        self.logger.log_hardware_snapshot(available_cameras)
+        # Log the result
+        self.logger.info(
+            f"[DEVICE PROBE] Found {len(available_cameras)} devices: "
+            f"{available_cameras}"
+        )
         self.signals.result.emit(available_cameras)
 
 
@@ -261,8 +238,30 @@ class ReaderTab(QWidget):
         self.camera_worker = None
         self.available_cameras = []  # Stores (display_name, index)
         self.logger = QRLogger()
+        self.settings = SettingsManager()
+        self.pending_start = False  # Flag to auto-start after detection
+
         self.init_ui()
-        self.start_camera_detection()
+
+        # Privacy & UX Optimization:
+        # Load cached cameras to avoid scanning (and flashing lights) on startup.
+        saved_cameras = self.settings.get_known_cameras()
+
+        if saved_cameras:
+            self.logger.info("Loaded cameras from cache.")
+            self.handle_camera_detection(saved_cameras)
+
+            # Restore last selection
+            last_index = self.settings.get_last_used_camera_index()
+            idx = self.camera_combo.findData(last_index)
+            if idx != -1:
+                self.camera_combo.setCurrentIndex(idx)
+        else:
+            # No cache: Wait for user action. Do NOT auto-scan.
+            self.camera_combo.clear()
+            self.camera_combo.addItem("Click Start to detect...")
+            self.camera_combo.setEnabled(False)
+            self.btn_start.setEnabled(True)
 
     def init_ui(self):
         """Setup the user interface layout."""
@@ -342,45 +341,74 @@ class ReaderTab(QWidget):
 
     @Slot(list)
     def handle_camera_detection(self, camera_list: list):
-        """Populates the camera selection dropdown with detected cameras."""
+        """Populates the camera selection dropdown and persists results."""
         self.available_cameras = camera_list
         self.camera_combo.clear()
-        self.camera_combo.setEnabled(False)
+
+        # Persist results
+        if camera_list:
+            self.settings.set_known_cameras(camera_list)
 
         if not camera_list:
             self.camera_combo.addItem("No cameras found")
+            self.camera_combo.setEnabled(False)
             self.lbl_feed.setText("No cameras detected.")
+            self.btn_start.setEnabled(True)  # Allow retry
+            self.pending_start = False
             return
 
-        # Populate combo box with name (as text) and index (as data)
+        # Populate combo box
         for name, index in camera_list:
             self.camera_combo.addItem(name, userData=index)
 
-        # Select the first detected camera and enable controls
-        self.camera_combo.setCurrentIndex(0)
         self.camera_combo.setEnabled(True)
         self.btn_start.setEnabled(True)
-        self.camera_combo.setEnabled(True)
-        self.btn_start.setEnabled(True)
-        self.lbl_feed.setText("Ready to start camera.")
 
-        self.logger.info(
-            f"Camera detection complete. Found {len(camera_list)} devices."
-        )
+        # Resume flow if user clicked Start
+        if self.pending_start:
+            self.pending_start = False
+            # Check if we have a preference, otherwise default to 0
+            last_index = self.settings.get_last_used_camera_index()
+            idx = self.camera_combo.findData(last_index)
+            if idx != -1:
+                self.camera_combo.setCurrentIndex(idx)
+            else:
+                self.camera_combo.setCurrentIndex(0)
+
+            self.start_camera()
+        else:
+            self.lbl_feed.setText("Ready to start camera.")
+            self.logger.info(
+                f"Camera detection complete. Found {len(camera_list)} devices."
+            )
 
     @Slot()
     def start_camera(self):
-        """Starts the camera worker."""
-        if self.camera_worker is not None or not self.available_cameras:
+        """
+        Starts the camera worker.
+        If no cameras are known, triggers a scan first (Lazy Loading).
+        """
+        # LAZY LOADING: If we have no cameras, scan first.
+        if not self.available_cameras:
+            self.lbl_feed.setText("Detecting cameras... Please wait.")
+            self.btn_start.setEnabled(False)
+            self.pending_start = True  # Queue the start action
+            self.start_camera_detection()
+            return
+
+        if self.camera_worker is not None:
             return
 
         # Get the selected camera index from the combo box data
         selected_index = self.camera_combo.currentData()
         if selected_index is None:
-            QMessageBox.warning(
-                self, "Camera Error", "No camera selected or available."
-            )
+            # Fallback if combo is empty/invalid state
+            self.pending_start = True
+            self.start_camera_detection()
             return
+
+        # Persist selection
+        self.settings.set_last_used_camera_index(selected_index)
 
         self.camera_worker = CameraWorker(camera_index=selected_index)
         self.camera_worker.signals.frame_captured.connect(self.update_feed)
@@ -420,12 +448,27 @@ class ReaderTab(QWidget):
 
     @Slot(tuple)
     def handle_error(self, error_info):
-        """Handles errors from the worker by showing the error overlay."""
+        """Handles errors from the worker."""
         _, value, _ = error_info
         self.stop_camera()
 
-        # Switch to error view
-        self.error_widget.msg_label.setText(str(value))
+        err_str = str(value)
+
+        # Auto-Recovery: If camera open failed, it might be a stale cache.
+        # "Could not open camera" is the specific message from CameraWorker.
+        if "Could not open camera" in err_str:
+            self.logger.warning(
+                "Camera open failed. Cache might be stale. Re-scanning."
+            )
+            self.lbl_feed.setText("Camera missing. Refreshing list...")
+            # We don't set pending_start here to avoid infinite loops if
+            # hardware is broken.
+            # We just refresh the list so the user sees the current reality.
+            self.start_camera_detection()
+            return
+
+        # Switch to error view for other errors
+        self.error_widget.msg_label.setText(err_str)
         self.error_widget.spinner.hide()
         self.error_widget.btn_diagnose.show()
         self.error_widget.btn_switch.hide()
