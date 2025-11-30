@@ -154,7 +154,7 @@ def test_prune_old_reports(tmp_path):
     remaining = list(reports_dir.iterdir())
     assert len(remaining) == config.MAX_REPORT_HISTORY
     remaining_names = sorted([p.name for p in remaining])
-    # Ensure the oldest kept file is the 6th one (01-05 were deleted)
+    # Ensure the oldest kept file is the 6th one (01-01 to 01-05 were deleted)
     assert remaining_names[0] == "2025-01-06_00-00-00"
 
 
