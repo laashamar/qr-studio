@@ -14,7 +14,10 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QMessageBox,
+    QProgressBar,
     QPushButton,
+    QStackedWidget,
+    QStyle,
     QTextEdit,
     QVBoxLayout,
     QWidget,
@@ -22,6 +25,7 @@ from PySide6.QtWidgets import (
 
 from src import config, vision
 from src.core import BaseWorkerSignals, SafeRunnable
+from src.workers import CameraDiagnosticWorker
 
 
 class CameraWorkerSignals(BaseWorkerSignals):
@@ -171,6 +175,75 @@ class CameraDetectorWorker(SafeRunnable):
         self.signals.result.emit(available_cameras)
 
 
+class CameraErrorWidget(QWidget):
+    """
+    Overlay widget to display camera errors and diagnostic controls.
+    """
+
+    def __init__(self):
+        super().__init__()
+        self.init_ui()
+
+    def init_ui(self):
+        layout = QVBoxLayout(self)
+        layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.setSpacing(20)
+
+        # Style the container
+        self.setStyleSheet(
+            f"background-color: {config.PALETTE_CONTAINER}; border-radius: 8px;"
+        )
+
+        # Icon
+        self.icon_label = QLabel()
+        icon = self.style().standardIcon(QStyle.StandardPixmap.SP_MessageBoxCritical)
+        self.icon_label.setPixmap(icon.pixmap(64, 64))
+        self.icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(self.icon_label)
+
+        # Error Message
+        self.msg_label = QLabel("Camera Error")
+        self.msg_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.msg_label.setStyleSheet(
+            f"color: {config.PALETTE_TEXT}; font-size: 16px; "
+            f"font-weight: bold; padding: 10px;"
+        )
+        self.msg_label.setWordWrap(True)
+        layout.addWidget(self.msg_label)
+
+        # Spinner (Indeterminate)
+        self.spinner = QProgressBar()
+        self.spinner.setRange(0, 0)  # Indeterminate
+        self.spinner.setTextVisible(False)
+        self.spinner.setFixedWidth(200)
+        self.spinner.setStyleSheet(
+            f"QProgressBar {{ border: 1px solid {config.PALETTE_ACCENT}; "
+            f"border-radius: 4px; background: {config.PALETTE_BACKGROUND}; }}"
+            f"QProgressBar::chunk {{ background-color: {config.PALETTE_ACCENT}; }}"
+        )
+        self.spinner.hide()
+        layout.addWidget(self.spinner, alignment=Qt.AlignmentFlag.AlignCenter)
+
+        # Buttons Layout
+        btn_layout = QVBoxLayout()
+        btn_layout.setSpacing(10)
+
+        # Diagnose Button
+        self.btn_diagnose = QPushButton("Run Diagnostics")
+        self.btn_diagnose.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_diagnose.setStyleSheet(config.BUTTON_CSS)
+        btn_layout.addWidget(self.btn_diagnose)
+
+        # Switch Camera Button
+        self.btn_switch = QPushButton("Switch Camera")
+        self.btn_switch.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_switch.setStyleSheet(config.BUTTON_CSS)
+        self.btn_switch.hide()
+        btn_layout.addWidget(self.btn_switch)
+
+        layout.addLayout(btn_layout)
+
+
 class ReaderTab(QWidget):
     """
     UI for the QR Reader.
@@ -189,10 +262,13 @@ class ReaderTab(QWidget):
         """Setup the user interface layout."""
         main_layout = QHBoxLayout(self)
 
-        # --- Left Column: Camera Feed ---
+        # --- Left Column: Camera Feed Stack ---
         feed_panel = QGroupBox("Camera Feed")
         feed_layout = QVBoxLayout(feed_panel)
 
+        self.feed_stack = QStackedWidget()
+
+        # Page 0: Video Feed
         self.lbl_feed = QLabel("Camera Off")
         self.lbl_feed.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.lbl_feed.setStyleSheet(
@@ -201,10 +277,15 @@ class ReaderTab(QWidget):
             f"border: 1px solid {config.PALETTE_CONTAINER};"
         )
         self.lbl_feed.setMinimumSize(400, 300)
-        # Set a scaling policy to allow resizing but keep aspect ratio
         self.lbl_feed.setScaledContents(True)
+        self.feed_stack.addWidget(self.lbl_feed)
 
-        feed_layout.addWidget(self.lbl_feed)
+        # Page 1: Error Widget
+        self.error_widget = CameraErrorWidget()
+        self.error_widget.btn_diagnose.clicked.connect(self.run_diagnostics)
+        self.feed_stack.addWidget(self.error_widget)
+
+        feed_layout.addWidget(self.feed_stack)
 
         # Controls under the feed
         controls_layout = QHBoxLayout()
@@ -325,10 +406,82 @@ class ReaderTab(QWidget):
 
     @Slot(tuple)
     def handle_error(self, error_info):
-        """Handles errors from the worker."""
+        """Handles errors from the worker by showing the error overlay."""
         _, value, _ = error_info
-        QMessageBox.critical(self, "Camera Error", str(value))
         self.stop_camera()
+
+        # Switch to error view
+        self.error_widget.msg_label.setText(str(value))
+        self.error_widget.spinner.hide()
+        self.error_widget.btn_diagnose.show()
+        self.error_widget.btn_switch.hide()
+        self.feed_stack.setCurrentIndex(1)
+
+    @Slot()
+    def run_diagnostics(self):
+        """Starts the diagnostic worker."""
+        # UI Update: Scanning state
+        self.error_widget.btn_diagnose.hide()
+        self.error_widget.btn_switch.hide()
+        self.error_widget.spinner.show()
+        self.error_widget.msg_label.setText("Scanning for cameras...")
+
+        # Start Worker
+        worker = CameraDiagnosticWorker()
+        worker.signals.result.connect(self.handle_diagnostic_result)
+        self.threadpool.start(worker)
+
+    @Slot(dict)
+    def handle_diagnostic_result(self, report):
+        """Processes the diagnostic report."""
+        self.error_widget.spinner.hide()
+        self.error_widget.btn_diagnose.show()
+
+        available_cameras = [idx for idx, info in report.items() if info["available"]]
+
+        if available_cameras:
+            # Scenario A: Working cameras found
+            current_failed = (
+                self.camera_worker.camera_index if self.camera_worker else -1
+            )
+            alternatives = [idx for idx in available_cameras if idx != current_failed]
+
+            if alternatives:
+                next_cam = alternatives[0]
+                self.error_widget.msg_label.setText(
+                    f"Camera {current_failed} failed, "
+                    f"but Camera {next_cam} is available."
+                )
+                self.error_widget.btn_switch.setText(f"Switch to Camera {next_cam}")
+                self.error_widget.btn_switch.show()
+
+                # Disconnect previous connections to avoid multiple calls
+                try:
+                    self.error_widget.btn_switch.clicked.disconnect()
+                except RuntimeError:
+                    pass  # No connection existed
+
+                self.error_widget.btn_switch.clicked.connect(
+                    lambda: self.switch_camera(next_cam)
+                )
+            else:
+                self.error_widget.msg_label.setText(
+                    "Camera detected but currently unavailable. Try restarting."
+                )
+        else:
+            # Scenario B: No cameras
+            self.error_widget.msg_label.setText("No working cameras found.")
+            self.error_widget.btn_switch.hide()
+
+    def switch_camera(self, index):
+        """Switches to a specific camera index."""
+        # Update combo box to reflect change
+        idx = self.camera_combo.findData(index)
+        if idx != -1:
+            self.camera_combo.setCurrentIndex(idx)
+
+        self.feed_stack.setCurrentIndex(0)
+        self.start_camera()
 
     @Slot()
     def on_camera_stopped(self):
@@ -337,8 +490,11 @@ class ReaderTab(QWidget):
         self.btn_stop.setEnabled(False)
         if self.available_cameras:
             self.camera_combo.setEnabled(True)
-        self.lbl_feed.clear()
-        self.lbl_feed.setText("Camera Off")
+
+        # Only clear feed if we are not in error state (index 1)
+        if self.feed_stack.currentIndex() == 0:
+            self.lbl_feed.clear()
+            self.lbl_feed.setText("Camera Off")
 
     @Slot()
     def copy_to_clipboard(self):
