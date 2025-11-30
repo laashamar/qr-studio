@@ -1,4 +1,4 @@
-# tests/unit/test_reporting.py
+import shutil
 from pathlib import Path
 from unittest.mock import patch
 
@@ -111,3 +111,103 @@ def test_prune_old_reports(tmp_path):
     # We expect 06 to 15 to remain (10 items).
     remaining_names = sorted([p.name for p in remaining])
     assert remaining_names[0] == "2025-01-06_00-00-00"
+
+
+def test_generate_report_bundle_mkdir_error(
+    tmp_path, mock_platformdirs, mock_webbrowser, caplog
+):
+    """Test handling of OSError when creating destination directory."""
+    report_path = tmp_path / "report.html"
+    report_path.write_text("content", encoding="utf-8")
+    cov_dir = tmp_path / "htmlcov"
+    cov_dir.mkdir()
+
+    # Mock Path.mkdir to raise OSError
+    with patch("src.reporting.Path.mkdir", side_effect=OSError("Disk full")):
+        generate_report_bundle(report_path, cov_dir)
+
+    assert "Failed to create destination directory" in caplog.text
+    mock_webbrowser.assert_not_called()
+
+
+def test_generate_report_bundle_move_error(
+    tmp_path, mock_platformdirs, mock_webbrowser, caplog
+):
+    """Test handling of shutil.Error when moving files."""
+    report_path = tmp_path / "report.html"
+    report_path.write_text("content", encoding="utf-8")
+    cov_dir = tmp_path / "htmlcov"
+    cov_dir.mkdir()
+
+    # Mock shutil.move to raise shutil.Error
+    with patch("src.reporting.shutil.move", side_effect=shutil.Error("Move failed")):
+        generate_report_bundle(report_path, cov_dir)
+
+    assert "Failed to move report files" in caplog.text
+    mock_webbrowser.assert_not_called()
+
+
+def test_generate_report_bundle_browser_error(
+    tmp_path, mock_platformdirs, mock_webbrowser, caplog
+):
+    """Test handling of exception when opening browser."""
+    report_path = tmp_path / "report.html"
+    report_path.write_text("content", encoding="utf-8")
+    cov_dir = tmp_path / "htmlcov"
+    cov_dir.mkdir()
+    (cov_dir / "index.html").write_text("coverage", encoding="utf-8")
+
+    mock_webbrowser.side_effect = Exception("No browser found")
+
+    generate_report_bundle(report_path, cov_dir)
+
+    assert "Failed to open web browser" in caplog.text
+
+
+def test_prune_old_reports_permission_error(tmp_path, caplog):
+    """Test handling of PermissionError during pruning."""
+    reports_dir = tmp_path / "reports"
+    reports_dir.mkdir()
+
+    # Create enough folders to trigger pruning
+    for i in range(config.MAX_REPORT_HISTORY + 5):
+        (reports_dir / f"2025-01-{i + 1:02d}_00-00-00").mkdir()
+
+    # Mock shutil.rmtree to raise PermissionError for the first call
+    # We use a side_effect that raises for the first call and does nothing
+    # for subsequent calls to allow the loop to continue if the code is robust.
+    # However, since we mock rmtree globally, we need to be careful.
+    # The code catches the exception and logs it.
+
+    def side_effect(path):
+        if "01-01" in str(path):  # Fail on the first one
+            raise PermissionError("Locked")
+        return None
+
+    with patch("src.reporting.shutil.rmtree", side_effect=side_effect):
+        _prune_old_reports(reports_dir)
+
+    assert "Could not delete" in caplog.text
+    assert "Locked" in caplog.text
+
+
+def test_inject_navigation_error(tmp_path, caplog):
+    """Test handling of exception during navigation injection."""
+    # actually, let us test generate_report_bundle catching the error from
+    # _inject_navigation
+    with patch(
+        "src.reporting._inject_navigation", side_effect=Exception("Inject failed")
+    ):
+        # Setup minimal environment for generate_report_bundle
+        with patch(
+            "src.reporting.platformdirs.user_data_dir", return_value=str(tmp_path)
+        ):
+            # Create dummy source files
+            report_path = tmp_path / "report.html"
+            report_path.write_text("content", encoding="utf-8")
+            cov_dir = tmp_path / "htmlcov"
+            cov_dir.mkdir()
+
+            generate_report_bundle(report_path, cov_dir)
+
+    assert "Failed to inject HTML navigation" in caplog.text
