@@ -9,6 +9,7 @@ import shutil
 import webbrowser
 from datetime import datetime
 from pathlib import Path
+from typing import Tuple
 
 from bs4 import BeautifulSoup
 
@@ -85,45 +86,92 @@ def generate_report_bundle(temp_report_path: Path, temp_cov_dir: Path) -> None:
         logger.warning(f"Failed to open web browser: {e}")
 
 
+def _analyze_log_health(log_path: Path) -> Tuple[int, bool]:
+    """
+    Parses the log file to determine system health.
+    Returns: (error_count, is_file_missing)
+    """
+    error_count = 0
+    if not log_path.exists():
+        return 0, True
+
+    try:
+        with open(log_path, "r", encoding="utf-8") as f:
+            for line in f:
+                if "ERROR" in line or "CRITICAL" in line:
+                    error_count += 1
+    except Exception as e:
+        logger.error(f"Failed to parse log file for health check: {e}")
+        return 0, True
+
+    return error_count, False
+
+
 def _inject_navigation(html_path: Path, coverage_folder_name: str) -> None:
     """
-    Injects CSS and a navigation button into the HTML report.
+    Injects CSS and 'Smart Status' navigation buttons into the HTML report.
     Uses atomic write pattern to prevent file corruption.
     """
     with open(html_path, "r", encoding="utf-8") as f:
         soup = BeautifulSoup(f, "html.parser")
 
-    # Inject CSS
+    # 1. Inject CSS
     if soup.head:
         style_tag = soup.new_tag("style")
-        style_tag.string = config.BUTTON_CSS
+        style_tag.string = config.REPORT_CSS
         soup.head.append(style_tag)
 
-    # Inject Button
-    button_tag = soup.new_tag(
+    # 2. Analyze Log Health for Smart Button
+    log_path = html_path.parent / config.LOG_FILENAME
+    error_count, is_missing = _analyze_log_health(log_path)
+
+    # 3. Configure Smart Log Button (Design 2)
+    log_btn_attrs = {"class": "qr-button"}
+    log_btn_text = ""
+    log_btn_icon = ""
+
+    if is_missing:
+        log_btn_attrs["class"] += " log-btn-error"
+        log_btn_text = "Log Missing"
+        log_btn_icon = "⚠️"
+    elif error_count == 0:
+        log_btn_attrs["class"] += " log-btn-clean"
+        log_btn_text = "Camera Log: Clean"
+        log_btn_icon = "👍"  # Thumbs up
+    else:
+        log_btn_attrs["class"] += " log-btn-error"
+        log_btn_text = f"Camera Log: {error_count} Errors"
+        log_btn_icon = "⚠️"  # Warning Triangle
+
+    # Create the Log Button Element
+    log_button = soup.new_tag(
+        "a",
+        href=f"./{config.LOG_FILENAME}",
+        **log_btn_attrs,
+    )
+    # Combine text and animated icon span
+    log_button.string = log_btn_text
+    icon_span = soup.new_tag("span", attrs={"class": "icon"})
+    icon_span.string = log_btn_icon
+    log_button.append(icon_span)
+
+    # 4. Create Coverage Button
+    cov_button = soup.new_tag(
         "a",
         href=f"./{coverage_folder_name}/index.html",
         attrs={"class": "qr-button"},
     )
-    button_tag.string = "View Coverage"
+    cov_button.string = "View Coverage"
 
-    # Inject Camera Log Button
-    log_button = soup.new_tag(
-        "a",
-        href=f"./{config.LOG_FILENAME}",
-        attrs={"class": "qr-button"},
-        style="margin-left: 10px;",
-    )
-    log_button.string = "Camera.log"
-
+    # 5. Insert Buttons (Order: Log | Coverage)
     # Insert at top of body or specific summary div if available
     summary_div = soup.find("div", class_="summary")
-    if summary_div:
-        summary_div.insert(0, button_tag)
-        summary_div.insert(0, log_button)
-    elif soup.body:
-        soup.body.insert(0, button_tag)
-        soup.body.insert(0, log_button)
+    target = summary_div if summary_div else soup.body
+
+    if target:
+        # Prepend in reverse order to appear left-to-right: [Log] [Coverage]
+        target.insert(0, cov_button)
+        target.insert(0, log_button)
 
     # Atomic Write
     temp_file = html_path.with_suffix(".html.tmp")
@@ -131,7 +179,7 @@ def _inject_navigation(html_path: Path, coverage_folder_name: str) -> None:
         f.write(str(soup))
 
     temp_file.replace(html_path)
-    logger.info("Successfully injected navigation into report.")
+    logger.info("Successfully injected Smart Status buttons into report.")
 
 
 def _prune_old_reports(reports_dir: Path) -> None:
