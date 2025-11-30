@@ -50,16 +50,6 @@ def test_wifi_dialog_security_warning(qtbot):
         patch("PySide6.QtWidgets.QMessageBox.exec") as mock_exec,
         patch("PySide6.QtWidgets.QMessageBox.clickedButton") as _,
     ):
-        # Simulate selecting "Not Encrypted"
-        # We need to mock the return of the message box to be the "Protect" button
-        # But we can't easily access the button instance created inside the method.
-        # Instead, we can verify that exec was called.
-
-        # To properly test the button logic, we might need to mock addButton too
-        # or rely on the fact that we can't easily click it in a unit test without
-        # more complex mocking.
-        # Let's just verify the warning triggers.
-
         dialog.encryption_combo.setCurrentText("Not Encrypted")
         mock_exec.assert_called_once()
 
@@ -94,33 +84,55 @@ def test_email_dialog(qtbot):
 
 
 def test_phone_dialog(qtbot):
-    dialog = PhoneDialog()
-    qtbot.addWidget(dialog)
+    """
+    Test PhoneDialog initialization and data retrieval.
+    Mocks SettingsManager to ensure deterministic default values.
+    """
+    # Mock SettingsManager to return standard config values regardless of
+    # local user settings
+    with patch("src.dialogs.SettingsManager") as MockSettings:
+        mock_instance = MockSettings.return_value
+        mock_instance.get_country_codes.return_value = config.COUNTRY_CODES
+        mock_instance.get_default_country.return_value = config.COUNTRY_CODES[0]
 
-    # Test that items are populated from config
-    assert dialog.region_combo.count() == len(config.COUNTRY_CODES)
-    assert dialog.region_combo.itemText(0) == config.COUNTRY_CODES[0]
+        dialog = PhoneDialog()
+        qtbot.addWidget(dialog)
 
-    # Test with default region (first item) or set one
-    dialog.region_combo.setCurrentText("US (+1)")
-    dialog.number_input.setText("2025550123")
+        # Test that items are populated from config (via mock)
+        assert dialog.region_combo.count() == len(config.COUNTRY_CODES)
+        assert dialog.region_combo.itemText(0) == config.COUNTRY_CODES[0]
 
-    data = dialog.get_data()
-    # Validator should format it
-    assert data["phone"] == "+12025550123"
+        # Test with default region (first item) or set one
+        # Ensure we pick a value we know exists in our mocked list
+        target_region = "US (+1)"
+        if target_region in config.COUNTRY_CODES:
+            dialog.region_combo.setCurrentText(target_region)
+
+        dialog.number_input.setText("2025550123")
+
+        data = dialog.get_data()
+        # Validator should format it
+        assert data["phone"] == "+12025550123"
 
 
 def test_sms_dialog(qtbot):
-    dialog = SMSDialog()
-    qtbot.addWidget(dialog)
+    # SMSDialog also uses SettingsManager, so we should ideally mock it here too
+    # for safety,
+    # though the test only checks functionality, not specific defaults.
+    with patch("src.dialogs.SettingsManager") as MockSettings:
+        mock_instance = MockSettings.return_value
+        mock_instance.get_country_codes.return_value = config.COUNTRY_CODES
 
-    dialog.region_combo.setCurrentText("US (+1)")
-    dialog.phone_input.setText("2025550123")
-    dialog.message_input.setPlainText("Hello SMS")
+        dialog = SMSDialog()
+        qtbot.addWidget(dialog)
 
-    data = dialog.get_data()
-    assert data["phone"] == "+12025550123"
-    assert data["message"] == "Hello SMS"
+        dialog.region_combo.setCurrentText("US (+1)")
+        dialog.phone_input.setText("2025550123")
+        dialog.message_input.setPlainText("Hello SMS")
+
+        data = dialog.get_data()
+        assert data["phone"] == "+12025550123"
+        assert data["message"] == "Hello SMS"
 
 
 def test_base_dialog_accept(qtbot):
@@ -136,10 +148,7 @@ def test_base_dialog_accept(qtbot):
     with patch("PySide6.QtWidgets.QMessageBox.warning") as mock_warning:
         dialog.accept()
         mock_warning.assert_called_once()
-        # Dialog should not be accepted (result is not set to Accepted yet
-        # if we didn't call super().accept())
-        # But QDialog.accept() closes the window.
-        # Since we mocked the exception handler, super().accept() is NOT called.
+        # Dialog should not be accepted
         assert dialog.result() != QDialog.Accepted
 
     # Valid data

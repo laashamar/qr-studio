@@ -7,11 +7,13 @@ to prevent freezing the main GUI thread.
 """
 
 import io
+import sys
 
 import segno
 from PySide6.QtCore import Signal
 
 from src import config
+from src.camera_backend import CameraStream
 from src.core import BaseWorkerSignals, SafeRunnable
 
 
@@ -87,3 +89,47 @@ class QRSaverWorker(SafeRunnable):
             light=config.QR_COLOR_LIGHT,
         )
         self.signals.result.emit(self.file_path)
+
+
+class CameraDiagnosticWorker(SafeRunnable):
+    """
+    Worker thread to probe for available camera indices using CameraStream.
+    """
+
+    def __init__(self):
+        super().__init__()
+        self.signals = WorkerSignals()
+
+    def work(self):
+        """
+        Iterates through camera indices and attempts to initialize CameraStream.
+        Returns a dictionary of available cameras and their properties.
+        """
+        results = {}
+        max_index = config.MAX_CAMERA_INDEX_CHECK
+
+        for i in range(max_index + 1):
+            try:
+                stream = CameraStream(i)
+                if stream.is_opened():
+                    # Attempt to read a frame to confirm it's working
+                    ret, _ = stream.read()
+                    if ret:
+                        results[i] = {
+                            "available": True,
+                            "backend": (
+                                "CAP_DSHOW" if sys.platform == "win32" else "CAP_ANY"
+                            ),
+                            "resolution": (
+                                config.CAMERA_DEFAULT_WIDTH,
+                                config.CAMERA_DEFAULT_HEIGHT,
+                            ),
+                        }
+                    stream.stop()
+                else:
+                    stream.stop()
+            except Exception:
+                # Ignore errors during probing
+                pass
+
+        self.signals.result.emit(results)
