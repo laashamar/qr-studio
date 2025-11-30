@@ -132,18 +132,29 @@ def test_inject_navigation_missing_log(tmp_path):
 
 
 def test_prune_old_reports(tmp_path):
+    """
+    Test pruning logic with logger mocked to prevent polluting the test report.
+    """
     # Create more than MAX_REPORT_HISTORY folders
     reports_dir = tmp_path / "reports"
     reports_dir.mkdir()
 
     for i in range(15):
+        # Create dummy folders: 2025-01-01 to 2025-01-15
         (reports_dir / f"2025-01-{i + 1:02d}_00-00-00").mkdir()
 
-    _prune_old_reports(reports_dir)
+    # PATCH: Prevent logging to the real file during this test
+    with patch("src.reporting.logger") as mock_logger:
+        _prune_old_reports(reports_dir)
+
+        # Optional: Verify the logger was told to log the pruning
+        # We expect 5 deletions (15 total - 10 kept = 5 pruned)
+        assert mock_logger.info.call_count == 5
 
     remaining = list(reports_dir.iterdir())
     assert len(remaining) == config.MAX_REPORT_HISTORY
     remaining_names = sorted([p.name for p in remaining])
+    # Ensure the oldest kept file is the 6th one (01-05 were deleted)
     assert remaining_names[0] == "2025-01-06_00-00-00"
 
 
