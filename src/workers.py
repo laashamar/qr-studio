@@ -136,13 +136,8 @@ class CameraDiagnosticWorker(SafeRunnable):
                     stream.stop()
                 else:
                     stream.stop()
-            except Exception:
-                # Ignore errors during probing
-                pass
-
-            except Exception:
-                # Ignore errors during probing
-                pass
+            except Exception as e:
+                self.logger.warning(f"[DIAGNOSTICS] Error probing index {i}: {e}")
 
         self.logger.info(f"[DIAGNOSTICS] Probe complete. Results: {results}")
         self.signals.result.emit(results)
