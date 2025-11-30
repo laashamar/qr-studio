@@ -185,14 +185,24 @@ def test_camera_detector_worker(qtbot, mock_cv2):
     assert mock_caps[2].release.called
 
 
+# --- ReaderTab UI Tests ---
+# IMPORTANT: For all ReaderTab tests, we MUST patch start_camera_detection.
+# Otherwise, ReaderTab.__init__ will spawn a real CameraDetectorWorker thread
+# which interacts with real cv2/hardware, causing race conditions and crashes
+# (Heap Corruption 0xc0000374) when qtbot cleans up the widget.
+
+
 def test_reader_tab_ui_initialization(qtbot):
     """
     Verify ReaderTab UI elements are initialized correctly.
     """
-    # Patch ThreadPool to prevent accidental execution if logic leaks
-    with patch("PySide6.QtCore.QThreadPool.start"):
+    # Patch start_camera_detection to prevent thread spawning
+    with patch.object(ReaderTab, "start_camera_detection") as mock_start:
         widget = ReaderTab()
         qtbot.addWidget(widget)
+
+        # Verify thread was NOT started
+        mock_start.assert_called_once()
 
         assert widget.lbl_feed.text() == "Camera Off"
         # Start button is disabled initially, waiting for detection
@@ -224,12 +234,12 @@ def test_reader_tab_start_stop_logic(mock_start_detection, qtbot, mock_cv2):
     Test the interaction between UI buttons and the worker lifecycle
     with camera selection.
     """
+    # Note: mocking start_camera_detection handles the Detector thread.
+    # We ALSO need to ensure the CameraWorker thread (from btn_start) is safe.
+    # The simplest way is to mock QThreadPool.start within the test.
+
     widget = ReaderTab()
     qtbot.addWidget(widget)
-
-    # After mocking, the detection is simulated to run synchronously
-    # via handle_camera_detection
-    mock_start_detection.assert_called_once()
 
     # 1. Verify initial state after detection is mocked to be complete
     assert widget.camera_combo.count() == 2
@@ -239,7 +249,7 @@ def test_reader_tab_start_stop_logic(mock_start_detection, qtbot, mock_cv2):
     assert widget.btn_start.isEnabled() is True
     assert widget.btn_stop.isEnabled() is False
 
-    # Mock the QThreadPool.start method to avoid threading issues
+    # Mock the QThreadPool.start method to avoid real thread execution for CameraWorker
     with patch.object(widget.threadpool, "start") as mock_thread_start:
         # 2. Click Start (select Camera 1 / index 1)
         widget.camera_combo.setCurrentIndex(1)
@@ -269,57 +279,174 @@ def test_reader_tab_handle_detection(qtbot):
     """
     Test that text updates and clipboard button enables when code is detected.
     """
-    widget = ReaderTab()
-    qtbot.addWidget(widget)
+    # Prevent auto-start of detector thread
+    with patch.object(ReaderTab, "start_camera_detection"):
+        widget = ReaderTab()
+        qtbot.addWidget(widget)
 
-    assert widget.btn_copy.isEnabled() is False
-    assert widget.txt_result.toPlainText() == ""
+        assert widget.btn_copy.isEnabled() is False
+        assert widget.txt_result.toPlainText() == ""
 
-    # Simulate signal emission
-    test_code = "https://example.com"
-    widget.handle_detection(test_code)
+        # Simulate signal emission
+        test_code = "https://example.com"
+        widget.handle_detection(test_code)
 
-    assert widget.txt_result.toPlainText() == test_code
-    assert widget.btn_copy.isEnabled() is True
+        assert widget.txt_result.toPlainText() == test_code
+        assert widget.btn_copy.isEnabled() is True
 
-    # Ensure duplicate signals don't reset or flicker (logic check)
-    widget.handle_detection(test_code)
-    assert widget.txt_result.toPlainText() == test_code
+        # Ensure duplicate signals don't reset or flicker
+        widget.handle_detection(test_code)
+        assert widget.txt_result.toPlainText() == test_code
 
 
 def test_reader_tab_handle_error(qtbot):
     """
-    Test error handling popup logic (mocking QMessageBox to prevent blocking).
+    Test error handling popup logic.
     """
-    widget = ReaderTab()
-    qtbot.addWidget(widget)
+    # Prevent auto-start of detector thread
+    with patch.object(ReaderTab, "start_camera_detection"):
+        widget = ReaderTab()
+        qtbot.addWidget(widget)
 
-    # Mock QMessageBox.critical to verify call without showing window
-    with patch("PySide6.QtWidgets.QMessageBox.critical") as mock_msg:
-        # Simulate worker error
-        error_info = (RuntimeError, "Camera Fail", "Traceback...")
+        # Mock QMessageBox.critical to verify call without showing window
+        # Note: If we didn't patch start_camera_detection, the real thread
+        # might try to emit signals or use cv2, causing crashes during teardown.
+        with patch("PySide6.QtWidgets.QMessageBox.critical"):
+            # Also patch stop_camera because handle_error calls it
+            with patch.object(widget, "stop_camera") as mock_stop:
+                error_info = (RuntimeError, "Camera Fail", "Traceback...")
+                widget.handle_error(error_info)
 
-        # Also patch stop_camera because handle_error calls it
-        with patch.object(widget, "stop_camera") as mock_stop:
-            widget.handle_error(error_info)
+                # The widget switches to the error stack page
+                assert widget.feed_stack.currentIndex() == 1
+                assert "Camera Fail" in widget.error_widget.msg_label.text()
 
-            mock_msg.assert_called_once()
-            assert "Camera Fail" in str(mock_msg.call_args)
-            mock_stop.assert_called_once()
+                # Verify stop was called
+                mock_stop.assert_called_once()
 
 
 def test_reader_tab_copy_clipboard(qtbot):
     """
     Test that the clipboard method copies the correct text.
     """
-    widget = ReaderTab()
-    qtbot.addWidget(widget)
+    # Prevent auto-start of detector thread to avoid Heap Corruption
+    with patch.object(ReaderTab, "start_camera_detection"):
+        widget = ReaderTab()
+        qtbot.addWidget(widget)
 
-    # Set some text
-    widget.txt_result.setText("Secret Data")
+        # Set some text
+        widget.txt_result.setText("Secret Data")
 
-    # Mock clipboard
-    mock_clipboard = MagicMock()
-    with patch("PySide6.QtGui.QGuiApplication.clipboard", return_value=mock_clipboard):
-        widget.copy_to_clipboard()
-        mock_clipboard.setText.assert_called_with("Secret Data")
+        # Mock clipboard
+        mock_clipboard = MagicMock()
+        with patch(
+            "PySide6.QtGui.QGuiApplication.clipboard", return_value=mock_clipboard
+        ):
+            widget.copy_to_clipboard()
+            mock_clipboard.setText.assert_called_with("Secret Data")
+
+
+def test_reader_tab_run_diagnostics(qtbot):
+    """
+    Test that run_diagnostics updates UI and starts the worker.
+    """
+    with patch.object(ReaderTab, "start_camera_detection"):
+        widget = ReaderTab()
+        qtbot.addWidget(widget)
+        widget.show()
+        widget.feed_stack.setCurrentIndex(1)
+
+        # Patch the worker class to avoid real instantiation (and real cv2 usage)
+        with patch("src.reader.CameraDiagnosticWorker") as MockWorkerClass:
+            mock_worker_instance = MockWorkerClass.return_value
+            # Mock the signals.result.connect behavior
+            mock_worker_instance.signals.result = MagicMock()
+
+            with patch.object(widget.threadpool, "start") as mock_start:
+                widget.run_diagnostics()
+
+                # Verify UI updates
+                assert widget.error_widget.spinner.isVisible() is True
+                assert widget.error_widget.btn_diagnose.isVisible() is False
+                assert "Scanning" in widget.error_widget.msg_label.text()
+
+                # Verify worker started
+                mock_start.assert_called_once()
+                # Verify we started the MOCK worker
+                mock_start.assert_called_with(mock_worker_instance)
+
+
+def test_reader_tab_handle_diagnostic_result_success(qtbot):
+    """
+    Test handling a diagnostic report with available cameras.
+    """
+    with patch.object(ReaderTab, "start_camera_detection"):
+        widget = ReaderTab()
+        qtbot.addWidget(widget)
+        widget.show()
+        widget.feed_stack.setCurrentIndex(1)
+
+        # Simulate a failed camera (index 0)
+        widget.camera_worker = MagicMock()
+        widget.camera_worker.camera_index = 0
+
+        # Report says Camera 1 is available
+        report = {
+            0: {"available": False},
+            1: {"available": True, "resolution": (640, 480)},
+        }
+
+        widget.handle_diagnostic_result(report)
+
+        # Verify UI updates
+        assert widget.error_widget.spinner.isVisible() is False
+        assert widget.error_widget.btn_diagnose.isVisible() is True
+        assert widget.error_widget.btn_switch.isVisible() is True
+        assert "Switch to Camera 1" in widget.error_widget.btn_switch.text()
+        assert "Camera 1 is available" in widget.error_widget.msg_label.text()
+
+
+def test_reader_tab_handle_diagnostic_result_failure(qtbot):
+    """
+    Test handling a diagnostic report with NO available cameras.
+    """
+    with patch.object(ReaderTab, "start_camera_detection"):
+        widget = ReaderTab()
+        qtbot.addWidget(widget)
+        widget.show()
+        widget.feed_stack.setCurrentIndex(1)
+
+        report = {0: {"available": False}, 1: {"available": False}}
+
+        widget.handle_diagnostic_result(report)
+
+        # Verify UI updates
+        assert widget.error_widget.spinner.isVisible() is False
+        assert widget.error_widget.btn_diagnose.isVisible() is True
+        assert widget.error_widget.btn_switch.isVisible() is False
+        assert "No working cameras found" in widget.error_widget.msg_label.text()
+
+
+def test_reader_tab_switch_camera(qtbot):
+    """
+    Test switching the camera via the diagnostic result action.
+    """
+    with patch.object(ReaderTab, "start_camera_detection"):
+        widget = ReaderTab()
+        qtbot.addWidget(widget)
+
+        # Pre-populate combo with data to allow finding index
+        widget.camera_combo.addItem("Cam 0", 0)
+        widget.camera_combo.addItem("Cam 1", 1)
+
+        with patch.object(widget, "start_camera") as mock_start:
+            widget.switch_camera(1)
+
+            # Verify combo selection changed
+            assert widget.camera_combo.currentData() == 1
+
+            # Verify feed stack switched back to video
+            assert widget.feed_stack.currentIndex() == 0
+
+            # Verify camera start requested
+            mock_start.assert_called_once()
