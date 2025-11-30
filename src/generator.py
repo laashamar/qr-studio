@@ -239,14 +239,12 @@ class GeneratorTab(QWidget):
                     phone=self.raw_data.get("phone"),
                 )
             elif qr_type_key == config.QR_TYPE_EMAIL:
-                try:
-                    content = helpers.make_email_data(
-                        to=self.raw_data["email"],
-                        subject=self.raw_data["subject"],
-                        body=self.raw_data["body"],
-                    )
-                except AttributeError:
-                    content = f"mailto:{self.raw_data['email']}"
+                content = helpers.make_make_email_data(
+                    to=self.raw_data["email"],
+                    subject=self.raw_data.get("subject"),
+                    body=self.raw_data.get("body"),
+                )
+
             elif qr_type_key == config.QR_TYPE_PHONE:
                 content = f"tel:{self.raw_data['phone']}"
             elif qr_type_key == config.QR_TYPE_SMS:
