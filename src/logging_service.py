@@ -11,9 +11,6 @@ import sys
 import threading
 from datetime import datetime
 from logging.handlers import RotatingFileHandler
-from pathlib import Path
-
-import platformdirs
 
 from src import config
 
@@ -36,19 +33,23 @@ class QRLogger:
         return cls._instance
 
     def __init__(self):
-        if self._initialized:
-            return
+        # Ensure thread-safe initialization
+        with QRLogger._lock:
+            if self._initialized:
+                return
 
-        self.logger = logging.getLogger(config.APP_NAME)
-        self.logger.setLevel(logging.DEBUG)
-        self.logger.propagate = False  # Prevent double logging if root logger is used
+            self.logger = logging.getLogger(config.APP_NAME)
+            self.logger.setLevel(logging.DEBUG)
+            self.logger.propagate = (
+                False  # Prevent double logging if root logger is used
+            )
 
-        # Prevent adding handlers multiple times
-        if not self.logger.handlers:
-            self._setup_handlers()
-            self._log_initialization_header()
+            # Prevent adding handlers multiple times
+            if not self.logger.handlers:
+                self._setup_handlers()
+                self._log_initialization_header()
 
-        self._initialized = True
+            self._initialized = True
 
     def _setup_handlers(self):
         """Configures the stream and file handlers."""
@@ -64,7 +65,7 @@ class QRLogger:
 
         # 2. File Handler (RotatingFileHandler)
         try:
-            log_dir = Path(platformdirs.user_data_dir(config.APP_NAME))
+            log_dir = config.LOG_DIR
             log_dir.mkdir(parents=True, exist_ok=True)
             log_file = log_dir / config.LOG_FILENAME
 

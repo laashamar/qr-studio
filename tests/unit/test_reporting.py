@@ -241,3 +241,35 @@ def test_inject_navigation_error(tmp_path):
                     "Failed to inject HTML navigation"
                     in mock_logger.error.call_args[0][0]
                 )
+
+
+def test_generate_report_bundle_missing_log_file(
+    tmp_path, mock_platformdirs, mock_webbrowser
+):
+    """Test that bundle generation succeeds even if log file is missing."""
+    report_path = tmp_path / "report.html"
+    report_path.write_text("content", encoding="utf-8")
+    cov_dir = tmp_path / "htmlcov"
+    cov_dir.mkdir()
+    (cov_dir / "index.html").write_text("coverage", encoding="utf-8")
+
+    # Ensure log file does NOT exist in app data
+    app_data = Path(mock_platformdirs.return_value)
+    app_data.mkdir(parents=True, exist_ok=True)
+    log_file = app_data / config.LOG_FILENAME
+    if log_file.exists():
+        log_file.unlink()
+
+    with patch("src.reporting.logger") as mock_logger:
+        generate_report_bundle(report_path, cov_dir)
+
+        # Should warn about missing log file
+        mock_logger.warning.assert_any_call("Log file not found, skipping copy.")
+
+    # Verify report still moved
+    reports_dir = app_data / "reports"
+    subdirs = list(reports_dir.iterdir())
+    assert len(subdirs) == 1
+    timestamp_dir = subdirs[0]
+    assert (timestamp_dir / "report.html").exists()
+    assert not (timestamp_dir / config.LOG_FILENAME).exists()
