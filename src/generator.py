@@ -240,7 +240,7 @@ class GeneratorTab(QWidget):
                 )
             elif qr_type_key == config.QR_TYPE_EMAIL:
                 try:
-                    content = helpers.make_email_data(
+                    content = helpers.make_make_email_data(
                         to=self.raw_data["email"],
                         subject=self.raw_data["subject"],
                         body=self.raw_data["body"],
