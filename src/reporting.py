@@ -10,7 +10,6 @@ import webbrowser
 from datetime import datetime
 from pathlib import Path
 
-import platformdirs
 from bs4 import BeautifulSoup
 
 from src import config
@@ -34,7 +33,7 @@ def generate_report_bundle(temp_report_path: Path, temp_cov_dir: Path) -> None:
         return
 
     # 1. Destination Setup
-    app_data_dir = Path(platformdirs.user_data_dir(config.APP_NAME))
+    app_data_dir = config.USER_DATA_DIR
     timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
     dest_dir = app_data_dir / "reports" / timestamp
 
@@ -55,7 +54,7 @@ def generate_report_bundle(temp_report_path: Path, temp_cov_dir: Path) -> None:
 
         # Copy log file to report bundle
         try:
-            log_dir = Path(platformdirs.user_data_dir(config.APP_NAME))
+            log_dir = config.LOG_DIR
             log_file = log_dir / config.LOG_FILENAME
             if log_file.exists():
                 shutil.copy(log_file, dest_dir / config.LOG_FILENAME)
@@ -120,11 +119,11 @@ def _inject_navigation(html_path: Path, coverage_folder_name: str) -> None:
     # Insert at top of body or specific summary div if available
     summary_div = soup.find("div", class_="summary")
     if summary_div:
-        summary_div.insert(0, log_button)
         summary_div.insert(0, button_tag)
+        summary_div.insert(0, log_button)
     elif soup.body:
-        soup.body.insert(0, log_button)
         soup.body.insert(0, button_tag)
+        soup.body.insert(0, log_button)
 
     # Atomic Write
     temp_file = html_path.with_suffix(".html.tmp")

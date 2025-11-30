@@ -138,51 +138,43 @@ def test_camera_worker_exception_handling(qtbot, mock_cv2):
     assert "Simulated Crash" in str(error_tuple[1])
 
 
-@patch("src.reader.config.MAX_CAMERA_INDEX_CHECK", 5)
-def test_camera_detector_worker(qtbot, mock_cv2):
+@patch("src.reader.QMediaDevices")
+def test_camera_detector_worker(MockMediaDevices, qtbot):
     """
-    Test that CameraDetectorWorker correctly probes indices and reports available
-    cameras. Simulates cameras at indices 0 and 2.
+    Test that CameraDetectorWorker uses QMediaDevices to find cameras.
     """
-    # Mock cv2.VideoCapture to simulate which indices successfully open
-    mock_caps = {}
-    mock_cv2.CAP_DSHOW = 700  # Mock backend flag
+    # Setup Mocks
+    mock_dev1 = MagicMock()
+    mock_dev1.description.return_value = "Integrated Webcam"
 
-    def mock_video_capture(index, api=None):
-        mock_cap = MagicMock()
+    mock_dev2 = MagicMock()
+    mock_dev2.description.return_value = "USB Video Device"
 
-        # Simulate successful open for indices 0 and 2
-        if index == 0:
-            mock_cap.isOpened.return_value = True
-        elif index == 2:
-            mock_cap.isOpened.return_value = True
-        else:
-            mock_cap.isOpened.return_value = False
-
-        mock_caps[index] = mock_cap
-        return mock_cap
-
-    mock_cv2.VideoCapture.side_effect = mock_video_capture
+    # Return list of mocks
+    MockMediaDevices.videoInputs.return_value = [mock_dev1, mock_dev2]
 
     worker = CameraDetectorWorker()
 
     with qtbot.waitSignal(worker.signals.result, timeout=2000) as blocker:
         worker.run()
 
-    # The result signal emits a list of (name, index) tuples
     camera_list = blocker.args[0]
 
+    # Verify Logic: index is inferred from list position
+    # Note: PySide6 signals might convert tuples to lists, so we accept both
+    # or check content
     expected_cameras = [
-        ["Camera 0 (Default / Built-in)", 0],
-        ["Camera 2", 2],
+        ("Integrated Webcam (Camera 0)", 0),
+        ("USB Video Device (Camera 1)", 1),
     ]
 
+    # Helper to convert list-of-lists to list-of-tuples for comparison if needed
+    camera_list_tuples = [tuple(item) for item in camera_list]
     assert len(camera_list) == 2
-    assert camera_list == expected_cameras
+    assert camera_list_tuples == expected_cameras
 
-    # Verify that mock objects were released
-    assert mock_caps[0].release.called
-    assert mock_caps[2].release.called
+    # Verify we called the Qt API, NOT OpenCV
+    MockMediaDevices.videoInputs.assert_called_once()
 
 
 # --- ReaderTab UI Tests ---
@@ -201,17 +193,36 @@ def test_reader_tab_ui_initialization(qtbot):
         widget = ReaderTab()
         qtbot.addWidget(widget)
 
-        # Verify thread was NOT started
-        mock_start.assert_called_once()
+        # Verify thread was NOT started (lazy loading)
+        mock_start.assert_not_called()
 
         assert widget.lbl_feed.text() == "Camera Off"
-        # Start button is disabled initially, waiting for detection
-        assert widget.btn_start.isEnabled() is False
+        # Start button is enabled to allow manual detection trigger
+        assert widget.btn_start.isEnabled() is True
         assert widget.btn_stop.isEnabled() is False
         assert widget.camera_worker is None
         # Combo box is present but showing initial text and disabled
-        assert widget.camera_combo.currentText() == "Searching for cameras..."
+        assert widget.camera_combo.currentText() == "Click Start to detect..."
         assert widget.camera_combo.isEnabled() is False
+
+
+def test_reader_tab_ui_initialization_no_cache(qtbot):
+    """
+    Verify ReaderTab UI initialization when settings are empty.
+    """
+    with patch("src.reader.SettingsManager") as MockSettings:
+        # Mock empty cache
+        MockSettings.return_value.get_known_cameras.return_value = []
+
+        # Patch threadpool to be safe
+        with patch("PySide6.QtCore.QThreadPool.start"):
+            widget = ReaderTab()
+            qtbot.addWidget(widget)
+
+            # Should not have autoscan text, but prompt to click start
+            assert widget.camera_combo.currentText() == "Click Start to detect..."
+            assert widget.btn_start.isEnabled() is True  # Enabled so user can click it
+            assert widget.camera_combo.isEnabled() is False
 
 
 def mock_detector_worker_start(widget):
@@ -238,8 +249,16 @@ def test_reader_tab_start_stop_logic(mock_start_detection, qtbot, mock_cv2):
     # We ALSO need to ensure the CameraWorker thread (from btn_start) is safe.
     # The simplest way is to mock QThreadPool.start within the test.
 
-    widget = ReaderTab()
-    qtbot.addWidget(widget)
+    # Mock SettingsManager to return cameras so initialization triggers detection
+    with patch("src.reader.SettingsManager") as MockSettings:
+        MockSettings.return_value.get_known_cameras.return_value = [
+            ("Camera 0 (Built-in)", 0),
+            ("External Camera", 1),
+        ]
+        MockSettings.return_value.get_last_used_camera_index.return_value = 0
+
+        widget = ReaderTab()
+        qtbot.addWidget(widget)
 
     # 1. Verify initial state after detection is mocked to be complete
     assert widget.camera_combo.count() == 2

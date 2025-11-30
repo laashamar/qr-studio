@@ -1,5 +1,4 @@
 import shutil
-from pathlib import Path
 from unittest.mock import patch
 
 import pytest
@@ -14,9 +13,11 @@ from src.reporting import (
 
 @pytest.fixture
 def mock_platformdirs(tmp_path):
-    with patch("src.reporting.platformdirs.user_data_dir") as mock:
-        # Use a temp dir as the user data dir
-        mock.return_value = str(tmp_path / "app_data")
+    with patch("src.reporting.config.USER_DATA_DIR", new=tmp_path / "app_data") as mock:
+        # We need to ensure the mock behaves like a Path if it's accessed directly,
+        # but here we are replacing the constant with a concrete Path object (tmp_path).
+        # However, patch(..., new=...) replaces the object.
+        # config.USER_DATA_DIR is a Path object.
         yield mock
 
 
@@ -35,15 +36,34 @@ def test_generate_report_bundle(tmp_path, mock_platformdirs, mock_webbrowser):
     (cov_dir / "index.html").write_text("coverage", encoding="utf-8")
 
     # Setup dummy log file
-    app_data = Path(mock_platformdirs.return_value)
+    # Since we patched USER_DATA_DIR with a Path, we can use it directly
+    app_data = config.USER_DATA_DIR
     app_data.mkdir(parents=True, exist_ok=True)
-    (app_data / config.LOG_FILENAME).write_text("dummy log content", encoding="utf-8")
 
-    # Run
-    generate_report_bundle(report_path, cov_dir)
+    # We also need to patch LOG_DIR because generate_report_bundle uses it
+    # to find the log file. In config.py, LOG_DIR = USER_DATA_DIR, but we
+    # should patch it to be sure or ensure consistency.
+    # For this test, let's assume we need to patch config.LOG_DIR as well if it's used.
+    # But wait, the fixture only patched USER_DATA_DIR.
+    # Let's update the fixture to patch both or ensure they point to the same temp path.
+
+    # Actually, let's just patch LOG_DIR in the fixture or here.
+    # But first, let's fix the test code to use the patched value.
+    # In the fixture I used `new=tmp_path / "app_data"`.
+    # So `src.reporting.config.USER_DATA_DIR` IS `tmp_path / "app_data"`.
+
+    # We also need to ensure config.LOG_DIR points to the same place for the
+    # test to work as the code copies from LOG_DIR.
+    with patch("src.reporting.config.LOG_DIR", new=app_data):
+        (app_data / config.LOG_FILENAME).write_text(
+            "dummy log content", encoding="utf-8"
+        )
+
+        # Run
+        generate_report_bundle(report_path, cov_dir)
 
     # Verify
-    app_data = Path(mock_platformdirs.return_value)
+    app_data = config.USER_DATA_DIR
     reports_dir = app_data / "reports"
     assert reports_dir.exists()
 
@@ -74,7 +94,7 @@ def test_generate_report_bundle_missing_source(
     generate_report_bundle(report_path, cov_dir)
 
     # Should not create app data or open browser
-    app_data = Path(mock_platformdirs.return_value)
+    app_data = config.USER_DATA_DIR
     assert not app_data.exists()
     mock_webbrowser.assert_not_called()
 
@@ -224,9 +244,7 @@ def test_inject_navigation_error(tmp_path):
     with patch(
         "src.reporting._inject_navigation", side_effect=Exception("Inject failed")
     ):
-        with patch(
-            "src.reporting.platformdirs.user_data_dir", return_value=str(tmp_path)
-        ):
+        with patch("src.reporting.config.USER_DATA_DIR", new=tmp_path):
             # Create dummy source files
             report_path = tmp_path / "report.html"
             report_path.write_text("content", encoding="utf-8")
@@ -241,3 +259,37 @@ def test_inject_navigation_error(tmp_path):
                     "Failed to inject HTML navigation"
                     in mock_logger.error.call_args[0][0]
                 )
+
+
+def test_generate_report_bundle_missing_log_file(
+    tmp_path, mock_platformdirs, mock_webbrowser
+):
+    """Test that bundle generation succeeds even if log file is missing."""
+    report_path = tmp_path / "report.html"
+    report_path.write_text("content", encoding="utf-8")
+    cov_dir = tmp_path / "htmlcov"
+    cov_dir.mkdir()
+    (cov_dir / "index.html").write_text("coverage", encoding="utf-8")
+
+    # Ensure log file does NOT exist in app data
+    app_data = config.USER_DATA_DIR
+    app_data.mkdir(parents=True, exist_ok=True)
+    log_file = app_data / config.LOG_FILENAME
+    if log_file.exists():
+        log_file.unlink()
+
+    with patch("src.reporting.logger") as mock_logger:
+        # Patch LOG_DIR to match USER_DATA_DIR for this test
+        with patch("src.reporting.config.LOG_DIR", new=app_data):
+            generate_report_bundle(report_path, cov_dir)
+
+        # Should warn about missing log file
+        mock_logger.warning.assert_any_call("Log file not found, skipping copy.")
+
+    # Verify report still moved
+    reports_dir = app_data / "reports"
+    subdirs = list(reports_dir.iterdir())
+    assert len(subdirs) == 1
+    timestamp_dir = subdirs[0]
+    assert (timestamp_dir / "report.html").exists()
+    assert not (timestamp_dir / config.LOG_FILENAME).exists()

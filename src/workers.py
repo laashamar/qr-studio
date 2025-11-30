@@ -9,6 +9,7 @@ to prevent freezing the main GUI thread.
 import io
 import sys
 
+import cv2
 import segno
 from PySide6.QtCore import Signal
 
@@ -136,13 +137,10 @@ class CameraDiagnosticWorker(SafeRunnable):
                     stream.stop()
                 else:
                     stream.stop()
-            except Exception:
-                # Ignore errors during probing
-                pass
-
-            except Exception:
-                # Ignore errors during probing
-                pass
+            except (cv2.error, RuntimeError) as e:
+                self.logger.warning(f"[DIAGNOSTICS] Error probing index {i}: {e}")
+            except Exception as e:
+                self.logger.warning(f"[DIAGNOSTICS] Unexpected error on index {i}: {e}")
 
         self.logger.info(f"[DIAGNOSTICS] Probe complete. Results: {results}")
         self.signals.result.emit(results)

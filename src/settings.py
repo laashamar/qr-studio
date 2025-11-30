@@ -30,9 +30,6 @@ class SettingsManager:
         Retrieve the list of enabled country codes.
         Returns the default list from config if not set.
         """
-        # QSettings stores lists as variants, but sometimes it's safer to store as JSON
-        # string to avoid type conversion issues across platforms.
-        # However, PySide6 handles string lists well.
         codes = self.settings.value("country_codes")
         if not codes:
             return config.COUNTRY_CODES
@@ -53,3 +50,33 @@ class SettingsManager:
     def clear_all(self):
         """Clear all settings (useful for testing/resetting)."""
         self.settings.clear()
+
+    def get_known_cameras(self) -> list:
+        """
+        Retrieve the list of previously detected cameras.
+        Returns: A list of tuples [(name, index), ...].
+        """
+        data = self.settings.value("known_cameras", [])
+        # Ensure data integrity and correct types (QSettings might return strings)
+        if isinstance(data, list):
+            # Filter out malformed entries and cast index to int
+            return [
+                (str(item[0]), int(item[1]))
+                for item in data
+                if isinstance(item, (list, tuple)) and len(item) >= 2
+            ]
+        return []
+
+    def set_known_cameras(self, cameras: list):
+        """Save the list of cameras to persistent storage."""
+        self.settings.setValue("known_cameras", cameras)
+
+    def get_last_used_camera_index(self) -> int:
+        """Retrieve the index of the last successfully used camera."""
+        return int(
+            self.settings.value("last_camera_index", config.DEFAULT_CAMERA_INDEX)
+        )
+
+    def set_last_used_camera_index(self, index: int):
+        """Save the currently active camera index."""
+        self.settings.setValue("last_camera_index", index)

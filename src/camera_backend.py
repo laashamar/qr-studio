@@ -120,9 +120,11 @@ class CameraStream:
                     self.logger.warning(
                         f"Consecutive empty frames: {empty_frame_count}"
                     )
+                    # Reset counter to avoid spamming warning immediately after recovery
+                    empty_frame_count = 0
 
                 # Trigger recovery sequence
-                self.stream.release()
+                self._safe_release()
                 continue
 
             # FPS Logging
@@ -133,8 +135,13 @@ class CameraStream:
                 last_fps_log_time = current_time
 
         # Ensure stream is released when thread exits
-        if self.stream:
-            self.stream.release()
+        self._safe_release()
+
+    def _safe_release(self):
+        """Thread-safe release of the camera stream."""
+        with self.lock:
+            if self.stream and self.stream.isOpened():
+                self.stream.release()
 
     def read(self):
         """Returns the most recent frame thread-safely."""
