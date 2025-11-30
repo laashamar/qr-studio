@@ -5,7 +5,9 @@ Unit tests for background workers (QRunnable).
 Tests logic execution and signal emission without full UI instantiation.
 """
 
-from src.workers import QRGeneratorWorker, QRSaverWorker
+from unittest.mock import MagicMock, patch
+
+from src.workers import CameraDiagnosticWorker, QRGeneratorWorker, QRSaverWorker
 
 
 def test_generator_worker_valid_data(qtbot):
@@ -70,3 +72,47 @@ def test_saver_worker_saves_file(qtbot, tmp_path):
     assert emitted_path == str(save_path)
     assert save_path.exists()
     assert save_path.stat().st_size > 0
+
+
+def test_camera_diagnostic_worker(qtbot):
+    """
+    Test that CameraDiagnosticWorker probes cameras and returns results.
+    """
+    # Mock CameraStream to simulate one working camera and one failing
+    with patch("src.workers.CameraStream") as MockStream:
+        # Setup mock instances
+        mock_cam_0 = MagicMock()
+        mock_cam_0.is_opened.return_value = False  # Camera 0 fails
+
+        mock_cam_1 = MagicMock()
+        mock_cam_1.is_opened.return_value = True  # Camera 1 works
+        mock_cam_1.read.return_value = (True, "frame")
+
+        # Side effect for constructor: return different mocks based on index
+        def side_effect(src):
+            if src == 0:
+                return mock_cam_0
+            elif src == 1:
+                return mock_cam_1
+            else:
+                m = MagicMock()
+                m.is_opened.return_value = False
+                return m
+
+        MockStream.side_effect = side_effect
+
+        worker = CameraDiagnosticWorker()
+
+        with qtbot.waitSignal(worker.signals.result, timeout=2000) as blocker:
+            worker.run()
+
+        results = blocker.args[0]
+
+        # Camera 0 should not be in results (or marked unavailable if logic changed,
+        # but current logic only adds if ret is True)
+        assert 0 not in results
+
+        # Camera 1 should be present
+        assert 1 in results
+        assert results[1]["available"] is True
+        assert results[1]["resolution"] == (640, 480)

@@ -9,11 +9,15 @@ import cv2
 from PySide6.QtCore import Qt, QThreadPool, Signal, Slot
 from PySide6.QtGui import QGuiApplication, QImage, QPixmap
 from PySide6.QtWidgets import (
+    QComboBox,
     QGroupBox,
     QHBoxLayout,
     QLabel,
     QMessageBox,
+    QProgressBar,
     QPushButton,
+    QStackedWidget,
+    QStyle,
     QTextEdit,
     QVBoxLayout,
     QWidget,
@@ -21,6 +25,7 @@ from PySide6.QtWidgets import (
 
 from src import config, vision
 from src.core import BaseWorkerSignals, SafeRunnable
+from src.workers import CameraDiagnosticWorker
 
 
 class CameraWorkerSignals(BaseWorkerSignals):
@@ -94,6 +99,151 @@ class CameraWorker(SafeRunnable):
         self.is_running = False
 
 
+class CameraDetectorWorkerSignals(BaseWorkerSignals):
+    """
+    Signals for the CameraDetectorWorker.
+    """
+
+    result = Signal(list)
+
+
+class CameraDetectorWorker(SafeRunnable):
+    """
+    Worker thread to synchronously probe for available camera indices.
+    """
+
+    def __init__(self):
+        super().__init__()
+        self.signals = CameraDetectorWorkerSignals()
+
+    def work(self):
+        """
+        Probes indices 0 up to MAX_CAMERA_INDEX_CHECK for available devices.
+        Returns a list of (display_name, index) for available cameras.
+        """
+        available_cameras = []
+        max_index = config.MAX_CAMERA_INDEX_CHECK
+        # We intentionally try CAP_DSHOW first for Windows stability,
+        # but keep it general for others as a fallback.
+        preferred_api = cv2.CAP_DSHOW
+
+        # Suppress OpenCV logging to avoid console spam during probing
+        old_log_level = None
+        try:
+            if hasattr(cv2, "utils") and hasattr(cv2.utils, "logging"):
+                old_log_level = cv2.utils.logging.getLogLevel()
+                cv2.utils.logging.setLogLevel(cv2.utils.logging.LOG_LEVEL_SILENT)
+        except AttributeError:
+            pass
+
+        try:
+            consecutive_failures = 0
+            # Stop if we hit 3 consecutive empty indices to speed up startup
+            max_consecutive_failures = 3
+
+            for i in range(max_index):
+                # Try with the preferred API first, then default
+                cap = cv2.VideoCapture(i, preferred_api)
+                if not cap.isOpened():
+                    cap.release()
+                    # Try again with default backend if preferred failed
+                    cap = cv2.VideoCapture(i)
+
+                if cap.isOpened():
+                    # Note: OpenCV doesn't give a friendly name, so we construct one.
+                    name = f"Camera {i}"
+                    if i == config.DEFAULT_CAMERA_INDEX:
+                        name += " (Default / Built-in)"
+
+                    available_cameras.append((name, i))
+                    cap.release()
+                    consecutive_failures = 0
+                else:
+                    cap.release()
+                    consecutive_failures += 1
+
+                if consecutive_failures >= max_consecutive_failures:
+                    break
+        finally:
+            # Restore original log level if we changed it
+            if old_log_level is not None:
+                try:
+                    cv2.utils.logging.setLogLevel(old_log_level)
+                except AttributeError:
+                    pass
+
+        self.signals.result.emit(available_cameras)
+
+
+class CameraErrorWidget(QWidget):
+    """
+    Overlay widget to display camera errors and diagnostic controls.
+    """
+
+    def __init__(self):
+        super().__init__()
+        self.init_ui()
+
+    def init_ui(self):
+        layout = QVBoxLayout(self)
+        layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.setSpacing(20)
+
+        # Style the container
+        self.setStyleSheet(
+            f"background-color: {config.PALETTE_CONTAINER}; border-radius: 8px;"
+        )
+
+        # Icon
+        self.icon_label = QLabel()
+        icon = self.style().standardIcon(QStyle.StandardPixmap.SP_MessageBoxCritical)
+        self.icon_label.setPixmap(icon.pixmap(64, 64))
+        self.icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(self.icon_label)
+
+        # Error Message
+        self.msg_label = QLabel("Camera Error")
+        self.msg_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.msg_label.setStyleSheet(
+            f"color: {config.PALETTE_TEXT}; font-size: 16px; "
+            f"font-weight: bold; padding: 10px;"
+        )
+        self.msg_label.setWordWrap(True)
+        layout.addWidget(self.msg_label)
+
+        # Spinner (Indeterminate)
+        self.spinner = QProgressBar()
+        self.spinner.setRange(0, 0)  # Indeterminate
+        self.spinner.setTextVisible(False)
+        self.spinner.setFixedWidth(200)
+        self.spinner.setStyleSheet(
+            f"QProgressBar {{ border: 1px solid {config.PALETTE_ACCENT}; "
+            f"border-radius: 4px; background: {config.PALETTE_BACKGROUND}; }}"
+            f"QProgressBar::chunk {{ background-color: {config.PALETTE_ACCENT}; }}"
+        )
+        self.spinner.hide()
+        layout.addWidget(self.spinner, alignment=Qt.AlignmentFlag.AlignCenter)
+
+        # Buttons Layout
+        btn_layout = QVBoxLayout()
+        btn_layout.setSpacing(10)
+
+        # Diagnose Button
+        self.btn_diagnose = QPushButton("Run Diagnostics")
+        self.btn_diagnose.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_diagnose.setStyleSheet(config.BUTTON_CSS)
+        btn_layout.addWidget(self.btn_diagnose)
+
+        # Switch Camera Button
+        self.btn_switch = QPushButton("Switch Camera")
+        self.btn_switch.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_switch.setStyleSheet(config.BUTTON_CSS)
+        self.btn_switch.hide()
+        btn_layout.addWidget(self.btn_switch)
+
+        layout.addLayout(btn_layout)
+
+
 class ReaderTab(QWidget):
     """
     UI for the QR Reader.
@@ -104,16 +254,21 @@ class ReaderTab(QWidget):
         super().__init__()
         self.threadpool = QThreadPool()
         self.camera_worker = None
+        self.available_cameras = []  # Stores (display_name, index)
         self.init_ui()
+        self.start_camera_detection()
 
     def init_ui(self):
         """Setup the user interface layout."""
         main_layout = QHBoxLayout(self)
 
-        # --- Left Column: Camera Feed ---
+        # --- Left Column: Camera Feed Stack ---
         feed_panel = QGroupBox("Camera Feed")
         feed_layout = QVBoxLayout(feed_panel)
 
+        self.feed_stack = QStackedWidget()
+
+        # Page 0: Video Feed
         self.lbl_feed = QLabel("Camera Off")
         self.lbl_feed.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.lbl_feed.setStyleSheet(
@@ -122,15 +277,29 @@ class ReaderTab(QWidget):
             f"border: 1px solid {config.PALETTE_CONTAINER};"
         )
         self.lbl_feed.setMinimumSize(400, 300)
-        # Set a scaling policy to allow resizing but keep aspect ratio
         self.lbl_feed.setScaledContents(True)
+        self.feed_stack.addWidget(self.lbl_feed)
 
-        feed_layout.addWidget(self.lbl_feed)
+        # Page 1: Error Widget
+        self.error_widget = CameraErrorWidget()
+        self.error_widget.btn_diagnose.clicked.connect(self.run_diagnostics)
+        self.feed_stack.addWidget(self.error_widget)
+
+        feed_layout.addWidget(self.feed_stack)
 
         # Controls under the feed
         controls_layout = QHBoxLayout()
+
+        # Camera Selection Dropdown
+        self.camera_combo = QComboBox()
+        self.camera_combo.setToolTip("Select the camera device to use.")
+        self.camera_combo.addItem("Searching for cameras...")
+        self.camera_combo.setEnabled(False)
+        controls_layout.addWidget(self.camera_combo)
+
         self.btn_start = QPushButton("Start Camera")
         self.btn_start.clicked.connect(self.start_camera)
+        self.btn_start.setEnabled(False)  # Disabled until camera list found
 
         self.btn_stop = QPushButton("Stop Camera")
         self.btn_stop.clicked.connect(self.stop_camera)
@@ -158,13 +327,50 @@ class ReaderTab(QWidget):
 
         main_layout.addWidget(result_panel, stretch=1)
 
+    def start_camera_detection(self):
+        """Starts the asynchronous worker to find available camera devices."""
+        detector = CameraDetectorWorker()
+        detector.signals.result.connect(self.handle_camera_detection)
+        detector.signals.error.connect(self.handle_error)
+        self.threadpool.start(detector)
+
+    @Slot(list)
+    def handle_camera_detection(self, camera_list: list):
+        """Populates the camera selection dropdown with detected cameras."""
+        self.available_cameras = camera_list
+        self.camera_combo.clear()
+        self.camera_combo.setEnabled(False)
+
+        if not camera_list:
+            self.camera_combo.addItem("No cameras found")
+            self.lbl_feed.setText("No cameras detected.")
+            return
+
+        # Populate combo box with name (as text) and index (as data)
+        for name, index in camera_list:
+            self.camera_combo.addItem(name, userData=index)
+
+        # Select the first detected camera and enable controls
+        self.camera_combo.setCurrentIndex(0)
+        self.camera_combo.setEnabled(True)
+        self.btn_start.setEnabled(True)
+        self.lbl_feed.setText("Ready to start camera.")
+
     @Slot()
     def start_camera(self):
         """Starts the camera worker."""
-        if self.camera_worker is not None:
+        if self.camera_worker is not None or not self.available_cameras:
             return
 
-        self.camera_worker = CameraWorker()
+        # Get the selected camera index from the combo box data
+        selected_index = self.camera_combo.currentData()
+        if selected_index is None:
+            QMessageBox.warning(
+                self, "Camera Error", "No camera selected or available."
+            )
+            return
+
+        self.camera_worker = CameraWorker(camera_index=selected_index)
         self.camera_worker.signals.frame_captured.connect(self.update_feed)
         self.camera_worker.signals.code_detected.connect(self.handle_detection)
         self.camera_worker.signals.error.connect(self.handle_error)
@@ -174,7 +380,8 @@ class ReaderTab(QWidget):
 
         self.btn_start.setEnabled(False)
         self.btn_stop.setEnabled(True)
-        self.lbl_feed.setText("Starting Camera...")
+        self.camera_combo.setEnabled(False)
+        self.lbl_feed.setText(f"Starting {self.camera_combo.currentText()}...")
 
     @Slot()
     def stop_camera(self):
@@ -199,18 +406,95 @@ class ReaderTab(QWidget):
 
     @Slot(tuple)
     def handle_error(self, error_info):
-        """Handles errors from the worker."""
+        """Handles errors from the worker by showing the error overlay."""
         _, value, _ = error_info
-        QMessageBox.critical(self, "Camera Error", str(value))
         self.stop_camera()
+
+        # Switch to error view
+        self.error_widget.msg_label.setText(str(value))
+        self.error_widget.spinner.hide()
+        self.error_widget.btn_diagnose.show()
+        self.error_widget.btn_switch.hide()
+        self.feed_stack.setCurrentIndex(1)
+
+    @Slot()
+    def run_diagnostics(self):
+        """Starts the diagnostic worker."""
+        # UI Update: Scanning state
+        self.error_widget.btn_diagnose.hide()
+        self.error_widget.btn_switch.hide()
+        self.error_widget.spinner.show()
+        self.error_widget.msg_label.setText("Scanning for cameras...")
+
+        # Start Worker
+        worker = CameraDiagnosticWorker()
+        worker.signals.result.connect(self.handle_diagnostic_result)
+        self.threadpool.start(worker)
+
+    @Slot(dict)
+    def handle_diagnostic_result(self, report):
+        """Processes the diagnostic report."""
+        self.error_widget.spinner.hide()
+        self.error_widget.btn_diagnose.show()
+
+        available_cameras = [idx for idx, info in report.items() if info["available"]]
+
+        if available_cameras:
+            # Scenario A: Working cameras found
+            current_failed = (
+                self.camera_worker.camera_index if self.camera_worker else -1
+            )
+            alternatives = [idx for idx in available_cameras if idx != current_failed]
+
+            if alternatives:
+                next_cam = alternatives[0]
+                self.error_widget.msg_label.setText(
+                    f"Camera {current_failed} failed, "
+                    f"but Camera {next_cam} is available."
+                )
+                self.error_widget.btn_switch.setText(f"Switch to Camera {next_cam}")
+                self.error_widget.btn_switch.show()
+
+                # Disconnect previous connections to avoid multiple calls
+                try:
+                    self.error_widget.btn_switch.clicked.disconnect()
+                except RuntimeError:
+                    pass  # No connection existed
+
+                self.error_widget.btn_switch.clicked.connect(
+                    lambda: self.switch_camera(next_cam)
+                )
+            else:
+                self.error_widget.msg_label.setText(
+                    "Camera detected but currently unavailable. Try restarting."
+                )
+        else:
+            # Scenario B: No cameras
+            self.error_widget.msg_label.setText("No working cameras found.")
+            self.error_widget.btn_switch.hide()
+
+    def switch_camera(self, index):
+        """Switches to a specific camera index."""
+        # Update combo box to reflect change
+        idx = self.camera_combo.findData(index)
+        if idx != -1:
+            self.camera_combo.setCurrentIndex(idx)
+
+        self.feed_stack.setCurrentIndex(0)
+        self.start_camera()
 
     @Slot()
     def on_camera_stopped(self):
         """Resets UI when camera stops."""
         self.btn_start.setEnabled(True)
         self.btn_stop.setEnabled(False)
-        self.lbl_feed.clear()
-        self.lbl_feed.setText("Camera Off")
+        if self.available_cameras:
+            self.camera_combo.setEnabled(True)
+
+        # Only clear feed if we are not in error state (index 1)
+        if self.feed_stack.currentIndex() == 0:
+            self.lbl_feed.clear()
+            self.lbl_feed.setText("Camera Off")
 
     @Slot()
     def copy_to_clipboard(self):
