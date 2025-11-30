@@ -51,7 +51,7 @@ BUTTON_CSS = f"""
 REPORT_CSS = f"""
 .qr-button {{
     display: inline-flex;
-    align_items: center;
+    align-items: center;
     padding: 10px 20px;
     margin: 15px 10px 15px 0;
     font-size: 1rem;
@@ -109,8 +109,6 @@ REPORT_CSS = f"""
     25% {{ transform: rotate(-10deg); }}
     50% {{ transform: rotate(10deg); }}
     75% {{ transform: rotate(-10deg); }}
-    100% {{ transform: rotate(0deg); }}
-}}
     100% {{ transform: rotate(0deg); }}
 }}
 
