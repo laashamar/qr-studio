@@ -36,9 +36,3 @@ def test_qr_parameters():
     # Ensure defaults are within valid ranges
     assert config.QR_SCALE_MIN <= config.QR_SCALE_DEFAULT <= config.QR_SCALE_MAX
     assert config.QR_BORDER_MIN <= config.QR_BORDER_DEFAULT <= config.QR_BORDER_MAX
-
-
-def test_colors():
-    """Verify color constants are defined."""
-    assert config.QR_COLOR_DARK is not None
-    assert config.QR_COLOR_LIGHT is not None

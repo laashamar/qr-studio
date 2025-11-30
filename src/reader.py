@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from src import config, vision
+from src import config, styles, vision
 from src.core import BaseWorkerSignals, SafeRunnable
 from src.logging_service import QRLogger
 from src.settings import SettingsManager
@@ -173,7 +173,7 @@ class CameraErrorWidget(QWidget):
 
         # Style the container
         self.setStyleSheet(
-            f"background-color: {config.PALETTE_CONTAINER}; border-radius: 8px;"
+            f"background-color: {styles.PALETTE_CONTAINER}; border-radius: 8px;"
         )
 
         # Icon
@@ -187,7 +187,7 @@ class CameraErrorWidget(QWidget):
         self.msg_label = QLabel("Camera Error")
         self.msg_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.msg_label.setStyleSheet(
-            f"color: {config.PALETTE_TEXT}; font-size: 16px; "
+            f"color: {styles.PALETTE_TEXT}; font-size: 16px; "
             f"font-weight: bold; padding: 10px;"
         )
         self.msg_label.setWordWrap(True)
@@ -199,9 +199,9 @@ class CameraErrorWidget(QWidget):
         self.spinner.setTextVisible(False)
         self.spinner.setFixedWidth(200)
         self.spinner.setStyleSheet(
-            f"QProgressBar {{ border: 1px solid {config.PALETTE_ACCENT}; "
-            f"border-radius: 4px; background: {config.PALETTE_BACKGROUND}; }}"
-            f"QProgressBar::chunk {{ background-color: {config.PALETTE_ACCENT}; }}"
+            f"QProgressBar {{ border: 1px solid {styles.PALETTE_ACCENT}; "
+            f"border-radius: 4px; background: {styles.PALETTE_BACKGROUND}; }}"
+            f"QProgressBar::chunk {{ background-color: {styles.PALETTE_ACCENT}; }}"
         )
         self.spinner.hide()
         layout.addWidget(self.spinner, alignment=Qt.AlignmentFlag.AlignCenter)
@@ -213,13 +213,13 @@ class CameraErrorWidget(QWidget):
         # Diagnose Button
         self.btn_diagnose = QPushButton("Run Diagnostics")
         self.btn_diagnose.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_diagnose.setStyleSheet(config.BUTTON_CSS)
+        self.btn_diagnose.setStyleSheet(styles.BUTTON_CSS)
         btn_layout.addWidget(self.btn_diagnose)
 
         # Switch Camera Button
         self.btn_switch = QPushButton("Switch Camera")
         self.btn_switch.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_switch.setStyleSheet(config.BUTTON_CSS)
+        self.btn_switch.setStyleSheet(styles.BUTTON_CSS)
         self.btn_switch.hide()
         btn_layout.addWidget(self.btn_switch)
 
@@ -240,6 +240,7 @@ class ReaderTab(QWidget):
         self.logger = QRLogger()
         self.settings = SettingsManager()
         self.pending_start = False  # Flag to auto-start after detection
+        self._switch_btn_connected = False  # Track signal connection state
 
         self.init_ui()
 
@@ -277,9 +278,9 @@ class ReaderTab(QWidget):
         self.lbl_feed = QLabel("Camera Off")
         self.lbl_feed.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.lbl_feed.setStyleSheet(
-            f"background-color: {config.QR_COLOR_DARK}; "
-            f"color: {config.QR_COLOR_LIGHT}; "
-            f"border: 1px solid {config.PALETTE_CONTAINER};"
+            f"background-color: {styles.QR_COLOR_DARK}; "
+            f"color: {styles.QR_COLOR_LIGHT}; "
+            f"border: 1px solid {styles.PALETTE_CONTAINER};"
         )
         self.lbl_feed.setMinimumSize(400, 300)
         self.lbl_feed.setScaledContents(True)
@@ -513,14 +514,17 @@ class ReaderTab(QWidget):
                 self.error_widget.btn_switch.show()
 
                 # Disconnect previous connections to avoid multiple calls
-                try:
-                    self.error_widget.btn_switch.clicked.disconnect()
-                except RuntimeError:
-                    pass  # No connection existed
+                if self._switch_btn_connected:
+                    try:
+                        self.error_widget.btn_switch.clicked.disconnect()
+                    except RuntimeError:
+                        pass
+                    self._switch_btn_connected = False
 
                 self.error_widget.btn_switch.clicked.connect(
                     lambda: self.switch_camera(next_cam)
                 )
+                self._switch_btn_connected = True
             else:
                 self.error_widget.msg_label.setText(
                     "Camera detected but currently unavailable. Try restarting."

@@ -10,7 +10,7 @@ from typing import Optional, Tuple
 import cv2
 import numpy as np
 
-from src import config
+from src import styles
 
 
 def detect_qr(frame: np.ndarray) -> Tuple[Optional[str], Optional[np.ndarray]]:
@@ -63,8 +63,8 @@ def draw_bounding_box(frame: np.ndarray, bbox: np.ndarray) -> np.ndarray:
         vis_frame,
         [points],
         isClosed=True,
-        color=config.VISION_BBOX_COLOR,
-        thickness=config.VISION_BBOX_THICKNESS,
+        color=styles.VISION_BBOX_COLOR,
+        thickness=styles.VISION_BBOX_THICKNESS,
     )
 
     return vis_frame
