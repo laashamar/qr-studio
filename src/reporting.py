@@ -5,9 +5,7 @@ Handles the aggregation, processing, and persistence of test reports.
 Ensures thread-safe file operations and maintains a history of recent reports.
 """
 
-import logging
 import shutil
-import sys
 import webbrowser
 from datetime import datetime
 from pathlib import Path
@@ -16,15 +14,10 @@ import platformdirs
 from bs4 import BeautifulSoup
 
 from src import config
+from src.logging_service import QRLogger
 
 # Configure logging for CI visibility
-logger = logging.getLogger(__name__)
-handler = logging.StreamHandler(sys.stdout)
-handler.setFormatter(
-    logging.Formatter("%(asctime)s - %(name)s - %(levelname)s - %(message)s")
-)
-logger.addHandler(handler)
-logger.setLevel(logging.INFO)
+logger = QRLogger()
 
 
 def generate_report_bundle(temp_report_path: Path, temp_cov_dir: Path) -> None:
@@ -59,6 +52,19 @@ def generate_report_bundle(temp_report_path: Path, temp_cov_dir: Path) -> None:
     try:
         shutil.move(str(temp_report_path), str(final_report_path))
         shutil.move(str(temp_cov_dir), str(final_cov_dir))
+
+        # Copy log file to report bundle
+        try:
+            log_dir = Path(platformdirs.user_data_dir(config.APP_NAME))
+            log_file = log_dir / config.LOG_FILENAME
+            if log_file.exists():
+                shutil.copy(log_file, dest_dir / config.LOG_FILENAME)
+                logger.info(f"Copied log file to {dest_dir}")
+            else:
+                logger.warning("Log file not found, skipping copy.")
+        except Exception as e:
+            logger.warning(f"Failed to copy log file: {e}")
+
         logger.info(f"Moved reports to {dest_dir}")
     except (OSError, shutil.Error) as e:
         logger.error(f"Failed to move report files: {e}")
@@ -102,11 +108,22 @@ def _inject_navigation(html_path: Path, coverage_folder_name: str) -> None:
     )
     button_tag.string = "View Coverage"
 
+    # Inject Camera Log Button
+    log_button = soup.new_tag(
+        "a",
+        href=f"./{config.LOG_FILENAME}",
+        attrs={"class": "qr-button"},
+        style="margin-left: 10px;",
+    )
+    log_button.string = "Camera.log"
+
     # Insert at top of body or specific summary div if available
     summary_div = soup.find("div", class_="summary")
     if summary_div:
+        summary_div.insert(0, log_button)
         summary_div.insert(0, button_tag)
     elif soup.body:
+        soup.body.insert(0, log_button)
         soup.body.insert(0, button_tag)
 
     # Atomic Write

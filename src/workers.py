@@ -15,6 +15,7 @@ from PySide6.QtCore import Signal
 from src import config
 from src.camera_backend import CameraStream
 from src.core import BaseWorkerSignals, SafeRunnable
+from src.logging_service import QRLogger
 
 
 class WorkerSignals(BaseWorkerSignals):
@@ -99,6 +100,7 @@ class CameraDiagnosticWorker(SafeRunnable):
     def __init__(self):
         super().__init__()
         self.signals = WorkerSignals()
+        self.logger = QRLogger()
 
     def work(self):
         """
@@ -107,6 +109,12 @@ class CameraDiagnosticWorker(SafeRunnable):
         """
         results = {}
         max_index = config.MAX_CAMERA_INDEX_CHECK
+
+        self.logger.info(f"[DIAGNOSTICS] Starting probe. Max Index: {max_index}")
+        self.logger.info(
+            f"[DIAGNOSTICS] Config: Resolution={config.CAMERA_DEFAULT_WIDTH}x"
+            f"{config.CAMERA_DEFAULT_HEIGHT}"
+        )
 
         for i in range(max_index + 1):
             try:
@@ -132,4 +140,9 @@ class CameraDiagnosticWorker(SafeRunnable):
                 # Ignore errors during probing
                 pass
 
+            except Exception:
+                # Ignore errors during probing
+                pass
+
+        self.logger.info(f"[DIAGNOSTICS] Probe complete. Results: {results}")
         self.signals.result.emit(results)
