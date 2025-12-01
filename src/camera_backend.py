@@ -151,13 +151,16 @@ class CameraStream:
     def stop(self):
         """Stops the thread and releases resources deterministically."""
         self.stopped = True
-        if self.thread.is_alive():
-            self.thread.join(timeout=config.CAMERA_THREAD_JOIN_TIMEOUT_S)
+        # First release capture to signal any blocking read to return
         try:
-            if self.stream is not None:
+            if self.stream:
                 self.stream.release()
-        except Exception:
+        except cv2.error:
+            # OpenCV error during release - stream may already be released
             pass
+        # Then join the thread
+        if self.thread.is_alive():
+            self.thread.join(timeout=2.0)
 
     def is_opened(self) -> bool:
         return self.stream.isOpened()
