@@ -517,8 +517,8 @@ class ReaderTab(QWidget):
                 if self._switch_btn_connected:
                     try:
                         self.error_widget.btn_switch.clicked.disconnect()
-                    except RuntimeError as e:
-                        self.logger.debug("Failed to disconnect signal (likely not connected): %s", e)
+                    except RuntimeError:
+                        pass  # It was already disconnected; do nothing
                     self._switch_btn_connected = False
 
                 self.error_widget.btn_switch.clicked.connect(
