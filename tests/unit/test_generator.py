@@ -6,6 +6,7 @@ import pytest
 from src.generator import GeneratorTab
 
 
+# Anchor: generator-fixture
 @pytest.fixture
 def generator(qtbot):
     widget = GeneratorTab()
@@ -13,12 +14,14 @@ def generator(qtbot):
     return widget
 
 
+# Anchor: generator-initial-state
 def test_initial_state(generator):
     assert generator.type_combo.currentText() == "Text / URL"
     assert generator.content_stack.currentIndex() == 0
     assert generator.btn_save.isEnabled() is False
 
 
+# Anchor: generator-type-change
 def test_type_change_updates_ui(generator):
     # Switch to Wi-Fi
     with patch.object(generator, "open_input_dialog") as mock_open:
@@ -27,6 +30,7 @@ def test_type_change_updates_ui(generator):
         mock_open.assert_called_once()
 
 
+# Anchor: generator-text-input-refresh
 def test_text_input_refresh(generator):
     with patch.object(generator, "schedule_preview_refresh") as mock_refresh:
         generator.text_input.setPlainText("Hello")
@@ -34,6 +38,7 @@ def test_text_input_refresh(generator):
         mock_refresh.assert_called()
 
 
+# Anchor: generator-open-input-dialog
 def test_open_input_dialog(generator):
     # Mock dialog class
     with patch("src.dialogs.get_dialog_class") as mock_get_class:
@@ -65,6 +70,7 @@ def test_open_input_dialog(generator):
         }
 
 
+# Anchor: generator-schedule-preview-text
 def test_schedule_preview_refresh_text(generator):
     generator.text_input.setPlainText("Test Content")
 
@@ -75,6 +81,7 @@ def test_schedule_preview_refresh_text(generator):
         assert args[0] == "Test Content"
 
 
+# Anchor: generator-schedule-preview-wifi
 def test_schedule_preview_refresh_wifi(generator):
     # We need to set the combo to Wi-Fi so it picks up the right type key
     # But setting it triggers open_input_dialog, which we want to avoid or mock.
@@ -96,6 +103,7 @@ def test_schedule_preview_refresh_wifi(generator):
             # We assume it works if worker is called with *something*
 
 
+# Anchor: generator-handle-generation-result
 def test_handle_generation_result(generator):
     # Mock result
     mock_qr = MagicMock()
@@ -113,12 +121,14 @@ def test_handle_generation_result(generator):
     assert not generator.lbl_preview.pixmap().isNull()
 
 
+# Anchor: generator-open-help-file
 def test_open_help_file(generator):
     with patch("PySide6.QtGui.QDesktopServices.openUrl") as mock_open:
         generator.open_help_file()
         mock_open.assert_called_once()
 
 
+# Anchor: generator-save-qr
 def test_save_qr(generator):
     generator.current_qr = MagicMock()
 

@@ -24,11 +24,11 @@ def test_main_window_structure(qtbot):
     # Check Central Widget Structure
     tabs = window.findChild(QTabWidget)
     assert tabs is not None
-    assert tabs.count() == 2
+    assert tabs.count() == 3
 
     # Verify Tab Titles
     assert tabs.tabText(0) == "Generate QR"
-    assert tabs.tabText(1) == "Read QR"
+    assert tabs.tabText(1) == "Read QR (Camera)"
 
 
 def test_main_window_resize(qtbot):
@@ -39,7 +39,7 @@ def test_main_window_resize(qtbot):
     qtbot.addWidget(window)
     window.show()
 
-    window.resize(1024, 768)
+    window.resize(1200, 768)
 
-    assert window.width() == 1024
+    assert window.width() == 1200
     assert window.height() == 768
