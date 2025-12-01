@@ -181,7 +181,17 @@ def test_camera_stream_thread_cleanup(
         # Stop stream (this also releases the cv2.VideoCapture)
         stream.stop()
 
-    # Clear references and collect
+        # Force immediate GC after each stream to prevent accumulation
+        del stream
+        gc.collect()
+
+    # Allow extra time for all threads to fully terminate
+    import time
+
+    time.sleep(0.1)
+
+    # Clear references and collect (double pass for circular refs)
+    gc.collect()
     gc.collect()
 
     # Verify streams were collected

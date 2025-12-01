@@ -188,18 +188,23 @@ class CameraStream:
         if self.thread and self.thread.is_alive():
             self.logger.warning(f"CameraStream {self.src} thread failed to join.")
 
-        # Clear thread reference to allow GC
+        # Clear all references to allow GC
         self.thread = None
-
-        # Clear stream reference to allow GC
         self.stream = None
 
-        # Explicitly clear the frame buffer to free memory
+        # Clear frame buffer
         with self.lock:
             self.frame = None
             self.grabbed = False
 
-        # Help garbage collector in tests
+        # Break circular references in helper modules
+        # These may hold references to logger/callbacks
+        self.reconnector = None
+        self.watchdog = None
+        self.fps_monitor = None
+        self.logger = None
+
+        # Force immediate garbage collection for memory leak tests
         gc.collect()
 
     def is_opened(self) -> bool:
