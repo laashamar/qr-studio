@@ -94,9 +94,11 @@ This project relies on deterministic, CI-friendly tests. We mock hardware, GUI d
 
   ### Cross-References (Examples in Repo)
 
-  - OpenCV/Camera mocking (CI-safe): `tests/unit/test_reader.py` (e.g., lines ~39-95, 117-141) patches `src.reader.cv2` and `QRCodeDetector`.
-  - Media device discovery: `tests/unit/test_reader.py` (lines ~141-177) patches `src.reader.QMediaDevices`.
-  - Qt dialogs and threads: `tests/unit/test_image_reader.py` (lines ~24-69, 103-130) patches `QFileDialog`, `QMessageBox`, `QGuiApplication.clipboard`; `tests/unit/test_reader.py` patches `QThreadPool.start`.
+  - OpenCV/Camera mocking (CI-safe): `tests/unit/test_camera_worker.py` patches `cv2.VideoCapture` and `vision.detect_qr`.
+  - Media device discovery: `tests/unit/test_detector.py` patches `QMediaDevices.videoInputs` for hardware-safe enumeration.
+  - Camera diagnostics UI: `tests/unit/test_diagnostics.py` tests error widget with parent visibility patterns.
+  - Reader tab coordination: `tests/unit/test_reader_tab.py` patches `start_camera_detection` to prevent thread spawning during widget init.
+  - Qt dialogs and threads: `tests/unit/test_image_reader.py` (lines ~24-69, 103-130) patches `QFileDialog`, `QMessageBox`, `QGuiApplication.clipboard`; `tests/unit/test_reader_tab.py` patches `QThreadPool.start`.
   - Generator workers orchestration: `tests/unit/test_generator.py` (lines ~71-93, 122-132) patches `QRGeneratorWorker`, `QRSaverWorker`, and `QFileDialog.getSaveFileName`.
   - Reporting side-effects: `tests/unit/test_reporting.py` (lines ~17-24, 38, 82, 107, 147, 173, 178) patches config dirs, CSS, logger, and `webbrowser.open`.
   - Logging setup isolation: `tests/unit/test_logging_service.py` (lines ~60-85) patches `RotatingFileHandler` and `config.LOG_DIR`.
@@ -206,6 +208,69 @@ This pattern ensures that:
 2. Builder unit tests verify helper usage and fallback behavior in isolation
 3. Patch paths remain correct after architectural refactoring
 
+### Reader Tab and Camera Module Testing (Phase 3)
+
+Since Phase 3 (reader tab decomposition), the reader functionality has been split across focused modules:
+
+- `src/camera/detector.py`: Device enumeration using Qt Multimedia
+- `src/camera/worker.py`: Frame capture and QR detection loop
+- `src/camera/diagnostics.py`: Error UI widget
+- `src/reader_tab.py`: UI coordination and state management
+
+**Critical Testing Pattern:**
+
+All `ReaderTab` tests **must** patch `start_camera_detection` to prevent real thread spawning during widget initialization:
+
+```python
+from unittest.mock import patch
+from src.reader_tab import ReaderTab
+
+# ALWAYS use this pattern when testing ReaderTab
+with patch.object(ReaderTab, "start_camera_detection"):
+    widget = ReaderTab()
+    qtbot.addWidget(widget)
+    # ... test logic
+```
+
+Without this patch, the `CameraDetectorWorker` thread will spawn and interact with real hardware, causing:
+- Race conditions during qtbot cleanup
+- Heap corruption crashes (0xc0000374)
+- Flaky test failures
+
+**Module-Specific Testing:**
+
+1. **Camera Detector** (`tests/unit/test_detector.py`):
+   - Patches `QMediaDevices.videoInputs()` for hardware-safe enumeration
+   - Tests success, empty results, and exception handling
+   - No OpenCV involvement (Qt Multimedia API only)
+
+2. **Camera Worker** (`tests/unit/test_camera_worker.py`):
+   - Patches `cv2.VideoCapture` for frame capture simulation
+   - Patches `vision.detect_qr` for QR detection results
+   - Tests init, success loop, camera failure, exceptions, stop method
+
+3. **Diagnostics Widget** (`tests/unit/test_diagnostics.py`):
+   - Tests error UI component in isolation
+   - Requires `widget.show()` before checking child visibility (Qt parent-child visibility)
+   - Tests spinner, message updates, button visibility
+
+4. **Reader Tab Coordination** (`tests/unit/test_reader_tab.py`):
+   - Patches `start_camera_detection` on all tests
+   - Patches `QThreadPool.start` when testing camera start/stop
+   - Tests UI state, worker lifecycle, diagnostics, camera switching
+
+**Integration Testing:**
+
+- `tests/integration/test_tab_integration.py` and `tests/integration/test_main_window.py` now import from `src.reader_tab`
+- Integration tests verify full widget initialization without spawning real threads
+
+**Cross-References:**
+
+- Camera detector tests: `tests/unit/test_detector.py`
+- Camera worker tests: `tests/unit/test_camera_worker.py`
+- Diagnostics widget tests: `tests/unit/test_diagnostics.py`
+- Reader tab coordination tests: `tests/unit/test_reader_tab.py`
+
 ### Fixtures We Reuse
 
 - `qtbot`: Provided by `pytest-qt`, manages widgets and waits for signals.
@@ -295,14 +360,19 @@ Unit tests are strictly separated from integration tests. This makes it easier t
 
 ### 1. Code Coverage
 
-- **Current Status:** ~93% (Target: 80%)
-- **Analysis:** Coverage is excellent across the board, exceeding the 80% target. Most modules have >90% coverage.
-- **Recommendation:** Maintain this high standard. Focus on edge cases in `src/reader.py` (87%) and `src/reporting.py` (83%).
+- **Current Status:** 91.61% (Target: 85%)
+- **Analysis:** Coverage is excellent across the board, exceeding the 85% target. Phase 3 modules achieve 100% coverage (detector, worker, diagnostics).
+- **Recommendation:** Maintain this high standard. Focus on edge cases in `src/reader_tab.py` (83%) and `src/reporting.py` (83%).
 
-### 2. Complexity of `test_reader.py`
+### 2. Reader Tab Architecture (Addressed in Phase 3)
 
-- **Issue:** The tests for `ReaderTab` require extensive patching of `start_camera_detection` and `SettingsManager` to prevent real threads from spawning. This suggests that the `ReaderTab` class might be too coupled to its workers.
-- **Recommendation:** Refactor `ReaderTab` to accept a "worker factory" or use dependency injection, making it easier to swap in mock workers without monkey-patching.
+- **Previous Issue:** The monolithic `reader.py` (578 lines) was tightly coupled to workers, requiring extensive patching.
+- **Resolution:** Phase 3 decomposed the reader into focused modules:
+  - `src/camera/detector.py` (76 lines): Device enumeration
+  - `src/camera/worker.py` (104 lines): Frame capture/detection
+  - `src/camera/diagnostics.py` (100 lines): Error UI
+  - `src/reader_tab.py` (350 lines): UI coordination
+- **Result:** Tests are now split across 4 focused files (23 tests total), with clear mock boundaries and improved testability.
 
 ### 3. Missing End-to-End (E2E) Tests
 
