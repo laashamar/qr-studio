@@ -149,11 +149,15 @@ class CameraStream:
             return self.grabbed, self.frame
 
     def stop(self):
-        """Stops the thread and releases resources."""
+        """Stops the thread and releases resources deterministically."""
         self.stopped = True
         if self.thread.is_alive():
-            self.thread.join()
-        self.stream.release()
+            self.thread.join(timeout=3)
+        try:
+            if self.stream is not None:
+                self.stream.release()
+        except Exception:
+            pass
 
     def is_opened(self) -> bool:
         return self.stream.isOpened()
