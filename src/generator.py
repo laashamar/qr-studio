@@ -26,9 +26,9 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from segno import helpers
 
 from src import config, dialogs, styles
+from src.content_builder import CONTENT_BUILDERS
 from src.workers import QRGeneratorWorker, QRSaverWorker
 
 
@@ -221,38 +221,9 @@ class GeneratorTab(QWidget):
             if text:
                 content = text
         elif self.raw_data:
-            if qr_type_key == config.QR_TYPE_WIFI:
-                content = helpers.make_wifi_data(
-                    ssid=self.raw_data["ssid"],
-                    password=self.raw_data["password"],
-                    security=(
-                        self.raw_data["encryption"]
-                        if self.raw_data["encryption"] != "nopass"
-                        else None
-                    ),
-                )
-            elif qr_type_key == config.QR_TYPE_VCARD:
-                content = helpers.make_vcard_data(
-                    name=self.raw_data["name"],
-                    displayname=self.raw_data["name"],
-                    email=self.raw_data.get("email"),
-                    phone=self.raw_data.get("phone"),
-                )
-            elif qr_type_key == config.QR_TYPE_EMAIL:
-                try:
-                    content = helpers.make_make_email_data(
-                        to=self.raw_data["email"],
-                        subject=self.raw_data["subject"],
-                        body=self.raw_data["body"],
-                    )
-                except AttributeError:
-                    content = f"mailto:{self.raw_data['email']}"
-            elif qr_type_key == config.QR_TYPE_PHONE:
-                content = f"tel:{self.raw_data['phone']}"
-            elif qr_type_key == config.QR_TYPE_SMS:
-                content = (
-                    f"sms:{self.raw_data['phone']}?body={self.raw_data['message']}"
-                )
+            builder = CONTENT_BUILDERS.get(qr_type_key)
+            if builder:
+                content = builder.build(self.raw_data)
 
         if not content:
             self.lbl_preview.setText("Enter content to generate QR")
