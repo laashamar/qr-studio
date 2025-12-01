@@ -155,7 +155,8 @@ class CameraStream:
         try:
             if self.stream:
                 self.stream.release()
-        except Exception:
+        except cv2.error:
+            # OpenCV error during release - stream may already be released
             pass
         # Then join the thread
         if self.thread.is_alive():

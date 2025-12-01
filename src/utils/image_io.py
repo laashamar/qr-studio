@@ -11,7 +11,7 @@ def save_image_to_buffer(image: QImage, fmt='PNG', quality: int = -1) -> bytes:
     if isinstance(fmt, (bytes, bytearray, memoryview)):
         try:
             fmt = fmt.decode()
-        except Exception:
+        except (UnicodeDecodeError, AttributeError):
             fmt = str(fmt)
 
     if fmt is None:
