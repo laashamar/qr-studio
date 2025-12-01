@@ -119,7 +119,7 @@ This project relies on deterministic, CI-friendly tests. We mock hardware, GUI d
 
 Two common strategies are used for the generator pipeline:
 
-1) Mock the worker classes to avoid running background tasks
+#### Strategy 1: Mock the worker classes to avoid running background tasks
 
 ```python
 from unittest.mock import patch
@@ -134,7 +134,7 @@ with patch("src.generator.QRSaverWorker") as MockSave:
   MockSave.assert_called_once()
 ```
 
-2) Mock Segno directly when testing pure generation logic
+#### Strategy 2: Mock Segno directly when testing pure generation logic
 
 Patch where Segno is imported by the module under test:
 
