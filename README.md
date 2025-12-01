@@ -27,9 +27,9 @@ The scanning module leverages **OpenCV** to transform standard webcams into resp
 
 A dedicated tool for decoding QR codes from image files.
 
-*   **File Support:** Loads PNG, JPG, JPEG, and BMP formats.
-*   **Static Analysis:** Uses the same robust OpenCV detection engine as the live reader.
-*   **Simple Workflow:** Open an image, view the preview, and copy the decoded content.
+* **File Support:** Loads PNG, JPG, JPEG, and BMP formats.
+* **Static Analysis:** Uses the same robust OpenCV detection engine as the live reader.
+* **Simple Workflow:** Open an image, view the preview, and copy the decoded content.
 
 ## **🛠️ Technology Stack**
 
@@ -52,6 +52,7 @@ This project uses **Poetry** for dependency management to ensure a reproducible 
 ### **Steps**
 
 1. **Clone the repository:**
+
    ```bash
    git clone [https://github.com/laashamar/qr-studio.git](https://github.com/laashamar/qr-studio.git)
    cd qr-studio

@@ -22,7 +22,7 @@ def make_png_bytes(width=1000, height=1000):
     ba = QByteArray()
     buf = QBuffer(ba)
     buf.open(QIODevice.OpenModeFlag.WriteOnly)
-    img.save(buf, "PNG")
+    img.save(buf, b"PNG")
     buf.close()
     return ba.data()
 
