@@ -134,7 +134,7 @@ with patch("src.generator.QRSaverWorker") as MockSave:
   MockSave.assert_called_once()
 ```
 
-2) Mock Segno directly when testing pure generation logic
+1) Mock Segno directly when testing pure generation logic
 
 Patch where Segno is imported by the module under test:
 
