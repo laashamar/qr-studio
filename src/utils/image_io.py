@@ -25,7 +25,7 @@ def save_image_to_buffer(image: QImage, fmt="PNG", quality: int = -1) -> bytes:
     Raises:
         RuntimeError: If buffer cannot be opened or save fails.
     """
-    # normalize format
+    # Normalize format
     if isinstance(fmt, (bytes, bytearray, memoryview)):
         try:
             fmt = fmt.decode()

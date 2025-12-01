@@ -152,7 +152,7 @@ class CameraStream:
         """Stops the thread and releases resources deterministically."""
         self.stopped = True
         if self.thread.is_alive():
-            self.thread.join(timeout=3)
+            self.thread.join(timeout=config.CAMERA_THREAD_JOIN_TIMEOUT_S)
         try:
             if self.stream is not None:
                 self.stream.release()
