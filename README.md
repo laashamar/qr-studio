@@ -187,7 +187,11 @@ qr-studio/
 │   ├── reader.py            # Real-time camera scanner UI
 │   ├── image_reader.py      # Static image scanner UI
 │   ├── workers.py           # Background worker threads
-│   ├── camera_backend.py    # Camera stream management
+│   ├── camera/              # Camera subsystem (SRP-compliant)
+│   │   ├── stream.py        # CameraStream orchestration
+│   │   ├── reconnection.py  # Reconnector (retry policy)
+│   │   ├── watchdog.py      # Watchdog (stall detection)
+│   │   └── fps_monitor.py   # FPS monitoring/logging
 │   ├── vision.py            # Computer vision utilities
 │   ├── dialogs.py           # Input dialogs for complex content
 │   ├── core.py              # Base classes and utilities
@@ -250,7 +254,7 @@ Current coverage: **93.54%** (exceeds 85% threshold)
 | `dialogs.py` | 99% | Input dialogs |
 | `image_reader.py` | 99% | Image scanning |
 | `workers.py` | 94% | Background workers |
-| `camera_backend.py` | 94% | Camera management |
+| `camera/stream.py` | 94% | Camera management |
 | `reader.py` | 87% | Camera scanning UI |
 | `reporting.py` | 83% | Test reporting |
 
