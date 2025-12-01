@@ -153,7 +153,14 @@ class CameraStream:
         self.stopped = True
         if self.thread.is_alive():
             self.thread.join()
-        self.stream.release()
+
+        # Release the camera resource
+        self._safe_release()
+
+        # Explicitly clear the frame buffer to free memory
+        with self.lock:
+            self.frame = None
+            self.grabbed = False
 
     def is_opened(self) -> bool:
         return self.stream.isOpened()
