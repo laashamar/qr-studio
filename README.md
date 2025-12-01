@@ -2,7 +2,7 @@
 
 [![Python](https://img.shields.io/badge/Python-3.12+-blue.svg)](https://www.python.org/downloads/)
 [![Qt](https://img.shields.io/badge/Qt-PySide6-green.svg)](https://doc.qt.io/qtforpython/)
-[![Tests](https://img.shields.io/badge/tests-133_passed-brightgreen.svg)](tests/)
+[![Tests](https://img.shields.io/badge/tests-137_passed-brightgreen.svg)](tests/)
 [![Coverage](https://img.shields.io/badge/coverage-92%25-brightgreen.svg)](tests/)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE.md)
 
@@ -39,7 +39,7 @@ QR Studio is a privacy-focused, feature-rich desktop application that eliminates
 - **Clean Architecture**: Separation of concerns with dedicated modules for UI, logic, and vision
 - **Thread-Safe**: Worker pattern with `QThreadPool` prevents UI freezing
 - **Memory Safe**: Comprehensive memory leak tests verify proper resource cleanup
-- **Well Tested**: 133 unit and integration tests with 92% code coverage
+- **Well Tested**: 137 unit and integration tests with 92% code coverage
 - **Type Hints**: Full type annotation for better IDE support and fewer bugs
 - **Documented**: Extensive inline documentation and architecture notes
 
