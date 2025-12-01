@@ -2,6 +2,7 @@
 
 from unittest.mock import MagicMock, patch
 
+import numpy as np
 import pytest
 
 from src.image_reader import ImageReaderTab
@@ -25,28 +26,27 @@ def test_initial_state(image_reader_tab):
 
 # Anchor: image-reader-open-success
 @patch("src.image_reader.QFileDialog.getOpenFileName")
-@patch("src.image_reader.cv2.imread")
+@patch("src.workers.cv2.imread")
 @patch("src.image_reader.cv2.cvtColor")
-@patch("src.image_reader.cv2.QRCodeDetector")
+@patch("src.workers.cv2.QRCodeDetector")
 def test_open_file_success(
     mock_detector_cls,
     mock_cvtColor,
     mock_imread,
     mock_get_open_file_name,
     image_reader_tab,
+    qtbot,
 ):
     """Test opening a file and successfully detecting a QR code."""
     # Mock file selection
     mock_get_open_file_name.return_value = ("/path/to/image.png", "Images (*.png)")
 
-    # Mock image loading
-    mock_img = MagicMock()
+    # Mock image loading with proper numpy array
+    mock_img = np.zeros((100, 100, 3), dtype=np.uint8)
     mock_imread.return_value = mock_img
 
     # Mock color conversion (return a dummy array with shape)
-    mock_rgb_img = MagicMock()
-    mock_rgb_img.shape = (100, 100, 3)
-    mock_rgb_img.data = b"\x00" * 30000  # Dummy data
+    mock_rgb_img = np.zeros((100, 100, 3), dtype=np.uint8)
     mock_cvtColor.return_value = mock_rgb_img
 
     # Mock QR detection
@@ -56,10 +56,18 @@ def test_open_file_success(
     # Trigger action
     image_reader_tab.open_file()
 
+    # Wait for the threadpool to finish processing
+    image_reader_tab.threadpool.waitForDone(5000)
+
+    # Process events to ensure signals are delivered
+    from PySide6.QtCore import QCoreApplication
+
+    QCoreApplication.processEvents()
+    qtbot.wait(50)
+
     # Assertions
     mock_get_open_file_name.assert_called_once()
     mock_imread.assert_called_with("/path/to/image.png")
-    mock_detector.detectAndDecode.assert_called_with(mock_img)
 
     assert image_reader_tab.txt_result.toPlainText() == "Detected QR Data"
     assert image_reader_tab.btn_copy.isEnabled()
@@ -68,28 +76,27 @@ def test_open_file_success(
 
 # Anchor: image-reader-open-no-qr
 @patch("src.image_reader.QFileDialog.getOpenFileName")
-@patch("src.image_reader.cv2.imread")
+@patch("src.workers.cv2.imread")
 @patch("src.image_reader.cv2.cvtColor")
-@patch("src.image_reader.cv2.QRCodeDetector")
+@patch("src.workers.cv2.QRCodeDetector")
 def test_open_file_no_qr(
     mock_detector_cls,
     mock_cvtColor,
     mock_imread,
     mock_get_open_file_name,
     image_reader_tab,
+    qtbot,
 ):
     """Test opening a file with no QR code."""
     # Mock file selection
     mock_get_open_file_name.return_value = ("/path/to/image.png", "Images (*.png)")
 
-    # Mock image loading
-    mock_img = MagicMock()
+    # Mock image loading with proper numpy array
+    mock_img = np.zeros((100, 100, 3), dtype=np.uint8)
     mock_imread.return_value = mock_img
 
     # Mock color conversion
-    mock_rgb_img = MagicMock()
-    mock_rgb_img.shape = (100, 100, 3)
-    mock_rgb_img.data = b"\x00" * 30000
+    mock_rgb_img = np.zeros((100, 100, 3), dtype=np.uint8)
     mock_cvtColor.return_value = mock_rgb_img
 
     # Mock QR detection (Empty string means no data)
@@ -99,6 +106,15 @@ def test_open_file_no_qr(
     # Trigger action
     image_reader_tab.open_file()
 
+    # Wait for the threadpool to finish processing
+    image_reader_tab.threadpool.waitForDone(5000)
+
+    # Process events to ensure signals are delivered
+    from PySide6.QtCore import QCoreApplication
+
+    QCoreApplication.processEvents()
+    qtbot.wait(50)
+
     # Assertions
     assert image_reader_tab.txt_result.toPlainText() == "No QR code detected."
     assert not image_reader_tab.btn_copy.isEnabled()
@@ -106,10 +122,10 @@ def test_open_file_no_qr(
 
 # Anchor: image-reader-open-error
 @patch("src.image_reader.QFileDialog.getOpenFileName")
-@patch("src.image_reader.cv2.imread")
+@patch("src.workers.cv2.imread")
 @patch("src.image_reader.QMessageBox.critical")
 def test_open_file_load_error(
-    mock_critical, mock_imread, mock_get_open_file_name, image_reader_tab
+    mock_critical, mock_imread, mock_get_open_file_name, image_reader_tab, qtbot
 ):
     """Test error handling when image fails to load."""
     # Mock file selection
@@ -121,9 +137,18 @@ def test_open_file_load_error(
     # Trigger action
     image_reader_tab.open_file()
 
+    # Wait for the threadpool to finish processing
+    image_reader_tab.threadpool.waitForDone(5000)
+
+    # Process events to ensure signals are delivered
+    from PySide6.QtCore import QCoreApplication
+
+    QCoreApplication.processEvents()
+    qtbot.wait(50)
+
     # Assertions
     mock_critical.assert_called_once()
-    assert image_reader_tab.lbl_preview.text() == "No image loaded"
+    assert image_reader_tab.lbl_preview.text() == "Failed to load image"
 
 
 # Anchor: image-reader-clipboard

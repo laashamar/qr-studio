@@ -93,6 +93,44 @@ class QRSaverWorker(SafeRunnable):
         self.signals.result.emit(self.file_path)
 
 
+class ImageProcessingWorker(SafeRunnable):
+    """
+    Worker thread for loading and processing image files asynchronously.
+    Handles image loading and QR code detection without blocking the UI.
+    """
+
+    def __init__(self, file_path: str):
+        super().__init__()
+        self.file_path = file_path
+        self.signals = WorkerSignals()
+
+    def work(self):
+        """
+        Loads the image, detects QR code, and returns the results.
+        Result is a dict with image, qr_data, and error fields.
+        """
+
+        # Load image
+        img = cv2.imread(self.file_path)
+        if img is None:
+            self.signals.result.emit(
+                {"image": None, "qr_data": None, "error": "Could not load image."}
+            )
+            return
+
+        # Detect QR Code
+        detector = cv2.QRCodeDetector()
+        data, bbox, _ = detector.detectAndDecode(img)
+
+        # Return results
+        result = {
+            "image": img,
+            "qr_data": data if data else None,
+            "error": None,
+        }
+        self.signals.result.emit(result)
+
+
 class CameraDiagnosticWorker(SafeRunnable):
     """
     Worker thread to probe for available camera indices using CameraStream.
