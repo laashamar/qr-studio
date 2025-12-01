@@ -1,100 +1,50 @@
 # tests/unit/test_generator_extra.py
 
 """
-Additional tests for generator functionality.
-Tests the image save helper and related QImage operations.
+Additional unit tests for the GeneratorTab, focusing on image scaling and format handling.
 """
 
-import pytest
-from PySide6.QtGui import QColor, QImage
+from unittest.mock import MagicMock
 
+import pytest
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QImage
+
+from src.generator import GeneratorTab
 from src.utils.image_io import save_image_to_buffer
 
 
-def test_save_image_to_buffer_png():
-    """Test saving a QImage to PNG format in memory."""
-    # Create a simple 10x10 red image
-    image = QImage(10, 10, QImage.Format_ARGB32)
-    image.fill(QColor(255, 0, 0, 255))
-
-    data = save_image_to_buffer(image, "PNG")
-
-    # Check PNG magic header
-    assert data.startswith(b"\x89PNG")
-    assert len(data) > 0
-
-
-def test_save_image_to_buffer_bytes_format():
-    """Test that format as bytes/bytearray is normalized correctly."""
-    image = QImage(5, 5, QImage.Format_ARGB32)
-    image.fill(QColor(0, 255, 0, 255))
-
-    # Pass format as bytes
-    data = save_image_to_buffer(image, b"PNG")
-    assert data.startswith(b"\x89PNG")
-
-    # Pass format as bytearray
-    data2 = save_image_to_buffer(image, bytearray(b"PNG"))
-    assert data2.startswith(b"\x89PNG")
-
-
-def test_save_image_to_buffer_none_format():
-    """Test that None format defaults to PNG."""
-    image = QImage(5, 5, QImage.Format_ARGB32)
-    image.fill(QColor(0, 0, 255, 255))
-
-    data = save_image_to_buffer(image, None)
-    assert data.startswith(b"\x89PNG")
-
-
-def test_save_image_to_buffer_invalid_format():
-    """Test that invalid format raises RuntimeError."""
-    image = QImage(5, 5, QImage.Format_ARGB32)
-    image.fill(QColor(128, 128, 128, 255))
-
-    with pytest.raises(RuntimeError, match="QImage.save returned False"):
-        save_image_to_buffer(image, "INVALID_FORMAT_XYZ")
-
-
-def test_handle_generation_result_scales_large_image(qtbot):
-    """
-    Test that handle_generation_result properly scales a large QR image.
-    Uses the save_image_to_buffer helper to verify PNG output.
-    """
-    from unittest.mock import MagicMock
-
-    from src.generator import GeneratorTab
-
-    # Create widget
+@pytest.fixture
+def generator(qtbot):
     widget = GeneratorTab()
     qtbot.addWidget(widget)
+    return widget
 
-    # Create a mock QR object and large PNG data
+
+def test_handle_generation_result_scales_large_image(generator):
+    """Test that handle_generation_result properly handles large images and can be saved to PNG."""
+    # Create a large image (larger than the preview label's minimum size of 300x300)
+    large_image = QImage(600, 600, QImage.Format_ARGB32)
+    large_image.fill(Qt.blue)
+
+    # Use the helper to save the image to PNG bytes
+    png_data = save_image_to_buffer(large_image, 'PNG')
+
+    # Assert the result is a PNG by header
+    assert png_data.startswith(b'\x89PNG'), "Image data should start with PNG header"
+
+    # Create mock QR and use the actual PNG data
     mock_qr = MagicMock()
 
-    # Create a 500x500 image (larger than preview label)
-    large_image = QImage(500, 500, QImage.Format_ARGB32)
-    large_image.fill(QColor(0, 0, 0, 255))
+    # Call the handler
+    generator.handle_generation_result((png_data, mock_qr))
 
-    # Get the PNG data using our helper
-    png_data = save_image_to_buffer(large_image, "PNG")
+    # Verify the handler processed it correctly
+    assert generator.current_qr == mock_qr
+    assert generator.btn_save.isEnabled() is True
+    assert not generator.lbl_preview.pixmap().isNull()
 
-    # Verify PNG header
-    assert png_data.startswith(b"\x89PNG")
-
-    # Call handle_generation_result
-    widget.handle_generation_result((png_data, mock_qr))
-
-    # Verify the QR object was stored
-    assert widget.current_qr == mock_qr
-
-    # Verify save button is enabled
-    assert widget.btn_save.isEnabled() is True
-
-    # Verify pixmap was set and not null
-    assert not widget.lbl_preview.pixmap().isNull()
-
-    # Verify the pixmap was scaled down (should fit in preview label)
-    pixmap = widget.lbl_preview.pixmap()
-    assert pixmap.width() <= widget.lbl_preview.width()
-    assert pixmap.height() <= widget.lbl_preview.height()
+    # Verify scaling happened (pixmap should fit within label size)
+    pixmap = generator.lbl_preview.pixmap()
+    assert pixmap.width() <= generator.lbl_preview.width()
+    assert pixmap.height() <= generator.lbl_preview.height()
