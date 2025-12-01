@@ -23,6 +23,14 @@ The scanning module leverages **OpenCV** to transform standard webcams into resp
 * **Visual Feedback:** Detects QR codes in real-time and renders bounding boxes directly on the video feed via the `vision` module.
 * **Privacy-First:** Processes video feeds locally; no data is sent to the cloud.
 
+### **3. The Image Reader (Static Analysis)**
+
+A dedicated tool for decoding QR codes from image files.
+
+*   **File Support:** Loads PNG, JPG, JPEG, and BMP formats.
+*   **Static Analysis:** Uses the same robust OpenCV detection engine as the live reader.
+*   **Simple Workflow:** Open an image, view the preview, and copy the decoded content.
+
 ## **🛠️ Technology Stack**
 
 * **Core:** Python 3.12
