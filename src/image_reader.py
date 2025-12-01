@@ -121,7 +121,7 @@ class ImageReaderTab(QWidget):
         bytes_per_line = ch * w
         qt_image = QImage(
             rgb_img.data, w, h, bytes_per_line, QImage.Format.Format_RGB888
-        )
+        ).copy()
 
         pixmap = QPixmap.fromImage(qt_image)
 
