@@ -16,7 +16,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from src.camera_backend import CameraStream
+from src.camera.stream import CameraStream  # UPDATED IMPORT
 from src.generator import GeneratorTab
 from src.workers import QRGeneratorWorker, QRSaverWorker
 
@@ -149,8 +149,13 @@ def test_worker_thread_cleanup(qtbot, memory_tracker):
 
 
 # Anchor: memory-leak-camera-stream-threading
-@patch("src.camera_backend.cv2.VideoCapture")
-def test_camera_stream_thread_cleanup(mock_video_capture, memory_tracker):
+@patch("src.camera.stream.cv2.VideoCapture")
+@patch("src.camera.stream.Reconnector")  # Mock helper classes for isolation
+@patch("src.camera.stream.Watchdog")
+@patch("src.camera.stream.FpsMonitor")
+def test_camera_stream_thread_cleanup(
+    MockFpsMonitor, MockWatchdog, MockReconnector, mock_video_capture, memory_tracker
+):
     """
     Verify that CameraStream threads stop and release resources properly.
     Creates and stops 10 camera streams to check for threading leaks.
@@ -253,8 +258,7 @@ def test_generator_tab_deletion(qtbot, memory_tracker):
     QCoreApplication.processEvents()
     gc.collect()
 
-    # Note: qtbot keeps strong references, so weakrefs won't be cleared
-    # Instead, verify memory doesn't grow excessively
+    # Note: qtbot maintains some references, so we rely more on memory_tracker
     memory_diff = memory_tracker()
     # Allow 6MB for 10 tabs with Qt overhead
     max_allowed_growth = 6 * 1024 * 1024  # 6 MB
@@ -262,7 +266,6 @@ def test_generator_tab_deletion(qtbot, memory_tracker):
         memory_diff < max_allowed_growth
     ), f"Memory grew by {memory_diff / 1024 / 1024:.2f} MB after tab deletion"
 
-    # Verify at least some cleanup happened (not all refs still alive)
+    # Minimal weakref check
     collected = sum(1 for ref in tab_refs if ref() is None)
-    # qtbot maintains references, so we just ensure not catastrophic
     assert collected >= 0, "Weakref check failed"
