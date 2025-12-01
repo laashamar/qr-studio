@@ -1,237 +1,41 @@
-# src/reader.py
-
 """
-Reader Module for QR Studio.
-Handles camera access, video streaming, and QR code detection.
+Reader Tab UI for QR Studio.
+
+Handles camera UI coordination, settings integration, and user interactions.
+Delegates camera operations to worker modules in src.camera package.
 """
 
 import functools
 
-import cv2
-from PySide6.QtCore import Qt, QThreadPool, Signal, Slot
+from PySide6.QtCore import Qt, QThreadPool, Slot
 from PySide6.QtGui import QGuiApplication, QImage, QPixmap
-from PySide6.QtMultimedia import QMediaDevices
 from PySide6.QtWidgets import (
     QComboBox,
     QGroupBox,
     QHBoxLayout,
     QLabel,
-    QProgressBar,
     QPushButton,
     QStackedWidget,
-    QStyle,
     QTextEdit,
     QVBoxLayout,
     QWidget,
 )
 
-from src import config, styles, vision
-from src.core import BaseWorkerSignals, SafeRunnable
+from src import config, styles
+from src.camera.detector import CameraDetectorWorker
+from src.camera.diagnostics import CameraErrorWidget
+from src.camera.worker import CameraWorker
 from src.logging_service import QRLogger
 from src.settings import SettingsManager
 from src.workers import CameraDiagnosticWorker
 
 
-class CameraWorkerSignals(BaseWorkerSignals):
-    """
-    Defines the signals available from the CameraWorker.
-    """
-
-    frame_captured = Signal(QImage)
-    code_detected = Signal(str)
-
-
-class CameraWorker(SafeRunnable):
-    """
-    Worker thread for handling camera capture and QR detection.
-    Runs in a background thread to avoid blocking the UI.
-    """
-
-    def __init__(self, camera_index=config.DEFAULT_CAMERA_INDEX):
-        super().__init__()
-        self.camera_index = camera_index
-        self.signals = CameraWorkerSignals()
-        self.is_running = True
-
-    def work(self):
-        """
-        Main capture loop.
-        Delegates analysis and visualization to the vision module.
-        """
-        cap = cv2.VideoCapture(self.camera_index)
-
-        if not cap.isOpened():
-            raise Exception("Could not open camera: Camera index 0 unavailable")
-
-        try:
-            while self.is_running:
-                ret, frame = cap.read()
-                if not ret:
-                    break
-
-                # --- 1. Analysis (Pure Logic) ---
-                # Delegate detection to vision module
-                data, bbox = vision.detect_qr(frame)
-
-                if data:
-                    self.signals.code_detected.emit(data)
-
-                    # --- 2. Visualization (Pure Logic) ---
-                    # Delegate drawing to vision module (returns a copy)
-                    frame = vision.draw_bounding_box(frame, bbox)
-
-                # --- 3. Transformation (Data Transfer) ---
-                # Convert Frame BGR (OpenCV) -> RGB (Qt)
-                rgb_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-                h, w, ch = rgb_frame.shape
-                bytes_per_line = ch * w
-                qt_image = QImage(
-                    rgb_frame.data, w, h, bytes_per_line, QImage.Format.Format_RGB888
-                )
-
-                # Copy the image to ensure data ownership is transferred safely
-                # (QImage from buffer shares memory by default)
-                self.signals.frame_captured.emit(qt_image.copy())
-
-        finally:
-            cap.release()
-
-    def stop(self):
-        """
-        Signals the loop to stop.
-        """
-        self.is_running = False
-
-
-class CameraDetectorWorkerSignals(BaseWorkerSignals):
-    """
-    Signals for the CameraDetectorWorker.
-    """
-
-    result = Signal(list)
-
-
-class CameraDetectorWorker(SafeRunnable):
-    """
-    Worker thread to enumerate available cameras using Qt Multimedia.
-    This provides actual device names and avoids triggering the camera hardware light.
-    """
-
-    def __init__(self):
-        super().__init__()
-        self.signals = CameraDetectorWorkerSignals()
-        self.logger = QRLogger()
-
-    def work(self):
-        """
-        Queries the OS for video input devices via QMediaDevices.
-        Returns a list of (display_name, index) for available cameras.
-        """
-        self.logger.info("[DEVICE PROBE] Requesting camera list from OS via Qt...")
-        available_cameras = []
-
-        try:
-            # QMediaDevices.videoInputs() returns a list of QCameraDevice objects
-            # independent of active hardware connection.
-            cameras = QMediaDevices.videoInputs()
-
-            for i, camera_device in enumerate(cameras):
-                # .description() gives the friendly OS name (e.g. "Logitech Brio")
-                description = camera_device.description()
-
-                # We construct a display string with the name and index.
-                # Assumption: Qt list order corresponds to OpenCV indices (0, 1, 2...).
-                # This is standard behavior on Windows/Linux.
-                display_name = f"{description} (Camera {i})"
-
-                available_cameras.append((display_name, i))
-
-        except Exception as e:
-            self.logger.error(f"Error listing cameras via Qt: {e}")
-            # Even if empty, we emit the list so the UI can handle the
-            # 'No cameras' state
-
-        # Log the result
-        self.logger.info(
-            f"[DEVICE PROBE] Found {len(available_cameras)} devices: "
-            f"{available_cameras}"
-        )
-        self.signals.result.emit(available_cameras)
-
-
-class CameraErrorWidget(QWidget):
-    """
-    Overlay widget to display camera errors and diagnostic controls.
-    """
-
-    def __init__(self):
-        super().__init__()
-        self.init_ui()
-
-    def init_ui(self):
-        layout = QVBoxLayout(self)
-        layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        layout.setSpacing(20)
-
-        # Style the container
-        self.setStyleSheet(
-            f"background-color: {styles.PALETTE_CONTAINER}; border-radius: 8px;"
-        )
-
-        # Icon
-        self.icon_label = QLabel()
-        icon = self.style().standardIcon(QStyle.StandardPixmap.SP_MessageBoxCritical)
-        self.icon_label.setPixmap(icon.pixmap(64, 64))
-        self.icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        layout.addWidget(self.icon_label)
-
-        # Error Message
-        self.msg_label = QLabel("Camera Error")
-        self.msg_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.msg_label.setStyleSheet(
-            f"color: {styles.PALETTE_TEXT}; font-size: 16px; "
-            f"font-weight: bold; padding: 10px;"
-        )
-        self.msg_label.setWordWrap(True)
-        layout.addWidget(self.msg_label)
-
-        # Spinner (Indeterminate)
-        self.spinner = QProgressBar()
-        self.spinner.setRange(0, 0)  # Indeterminate
-        self.spinner.setTextVisible(False)
-        self.spinner.setFixedWidth(200)
-        self.spinner.setStyleSheet(
-            f"QProgressBar {{ border: 1px solid {styles.PALETTE_ACCENT}; "
-            f"border-radius: 4px; background: {styles.PALETTE_BACKGROUND}; }}"
-            f"QProgressBar::chunk {{ background-color: {styles.PALETTE_ACCENT}; }}"
-        )
-        self.spinner.hide()
-        layout.addWidget(self.spinner, alignment=Qt.AlignmentFlag.AlignCenter)
-
-        # Buttons Layout
-        btn_layout = QVBoxLayout()
-        btn_layout.setSpacing(10)
-
-        # Diagnose Button
-        self.btn_diagnose = QPushButton("Run Diagnostics")
-        self.btn_diagnose.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_diagnose.setStyleSheet(styles.BUTTON_CSS)
-        btn_layout.addWidget(self.btn_diagnose)
-
-        # Switch Camera Button
-        self.btn_switch = QPushButton("Switch Camera")
-        self.btn_switch.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_switch.setStyleSheet(styles.BUTTON_CSS)
-        self.btn_switch.hide()
-        btn_layout.addWidget(self.btn_switch)
-
-        layout.addLayout(btn_layout)
-
-
 class ReaderTab(QWidget):
     """
     UI for the QR Reader.
-    Displays the camera feed and detected QR content.
+
+    Displays the camera feed and detected QR content. Coordinates between
+    camera workers, settings persistence, and diagnostic tools.
     """
 
     def __init__(self):
@@ -283,8 +87,8 @@ class ReaderTab(QWidget):
         self.lbl_feed = QLabel("Camera Off")
         self.lbl_feed.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.lbl_feed.setStyleSheet(
-            f"background-color: {styles.QR_COLOR_DARK}; "
-            f"color: {styles.QR_COLOR_LIGHT}; "
+            f"background-color: {config.QR_COLOR_DARK}; "
+            f"color: {config.QR_COLOR_LIGHT}; "
             f"border: 1px solid {styles.PALETTE_CONTAINER};"
         )
         self.lbl_feed.setMinimumSize(400, 300)
