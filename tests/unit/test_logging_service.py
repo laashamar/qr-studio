@@ -8,6 +8,7 @@ import pytest
 from src.logging_service import QRLogger
 
 
+# Anchor: logging-reset-singleton
 @pytest.fixture
 def reset_singleton():
     """Reset the singleton instance and clear handlers before each test."""
@@ -31,6 +32,7 @@ def reset_singleton():
         logger.removeHandler(handler)
 
 
+# Anchor: logging-singleton
 def test_singleton_pattern(reset_singleton):
     """Test that QRLogger follows the Singleton pattern."""
     logger1 = QRLogger()
@@ -38,6 +40,7 @@ def test_singleton_pattern(reset_singleton):
     assert logger1 is logger2
 
 
+# Anchor: logging-thread-safety
 def test_thread_safety(reset_singleton):
     """Test that concurrent initialization returns the same instance."""
     loggers = []
@@ -57,6 +60,7 @@ def test_thread_safety(reset_singleton):
         assert logger is first_logger
 
 
+# Anchor: logging-handlers-setup
 @patch("src.logging_service.RotatingFileHandler")
 @patch("src.logging_service.config.LOG_DIR")
 def test_handlers_setup(mock_log_dir, mock_handler, reset_singleton):
@@ -81,6 +85,7 @@ def test_handlers_setup(mock_log_dir, mock_handler, reset_singleton):
     assert len(logger2.logger.handlers) == len(logger.logger.handlers)
 
 
+# Anchor: logging-handlers-setup-error
 @patch("src.logging_service.RotatingFileHandler")
 @patch("src.logging_service.config.LOG_DIR")
 def test_handlers_setup_error(mock_log_dir, mock_handler, reset_singleton, capsys):
@@ -97,6 +102,7 @@ def test_handlers_setup_error(mock_log_dir, mock_handler, reset_singleton, capsy
     assert len(logger.logger.handlers) >= 1
 
 
+# Anchor: logging-hardware-snapshot
 def test_log_hardware_snapshot(reset_singleton):
     """Test logging of hardware snapshot."""
     logger = QRLogger()
@@ -129,6 +135,7 @@ def test_log_hardware_snapshot(reset_singleton):
         mock_logger.info.assert_any_call("[DEVICE PROBE] Raw Info: invalid_format")
 
 
+# Anchor: logging-proxy-methods
 def test_proxy_methods(reset_singleton):
     """Test that proxy methods call the underlying logger."""
     logger = QRLogger()

@@ -14,6 +14,7 @@ from PySide6.QtCore import Qt
 from src.reader import CameraDetectorWorker, CameraWorker, ReaderTab
 
 
+# Anchor: cv2-mock-fixture
 @pytest.fixture
 def mock_cv2():
     """
@@ -26,6 +27,7 @@ def mock_cv2():
         yield mock_cv
 
 
+# Anchor: camera-worker-init
 def test_camera_worker_initialization(mock_cv2):
     """
     Verify that CameraWorker initializes with the correct default state.
@@ -36,6 +38,7 @@ def test_camera_worker_initialization(mock_cv2):
     assert worker.signals is not None
 
 
+# Anchor: camera-worker-success
 def test_camera_worker_run_success(qtbot, mock_cv2):
     """
     Test the main loop of CameraWorker.
@@ -95,6 +98,7 @@ def test_camera_worker_run_success(qtbot, mock_cv2):
         assert mock_vision.draw_bounding_box.called
 
 
+# Anchor: camera-worker-open-failure
 def test_camera_worker_camera_failure(qtbot, mock_cv2):
     """
     Test that CameraWorker emits an error signal if the camera cannot be opened.
@@ -114,6 +118,7 @@ def test_camera_worker_camera_failure(qtbot, mock_cv2):
     assert "Could not open camera" in str(error_payload[1])
 
 
+# Anchor: camera-worker-exception
 def test_camera_worker_exception_handling(qtbot, mock_cv2):
     """
     Test that exceptions raised during the run loop are caught and emitted.
@@ -138,6 +143,7 @@ def test_camera_worker_exception_handling(qtbot, mock_cv2):
     assert "Simulated Crash" in str(error_tuple[1])
 
 
+# Anchor: media-devices-discovery
 @patch("src.reader.QMediaDevices")
 def test_camera_detector_worker(MockMediaDevices, qtbot):
     """
@@ -184,6 +190,7 @@ def test_camera_detector_worker(MockMediaDevices, qtbot):
 # (Heap Corruption 0xc0000374) when qtbot cleans up the widget.
 
 
+# Anchor: reader-tab-init
 def test_reader_tab_ui_initialization(qtbot):
     """
     Verify ReaderTab UI elements are initialized correctly.
@@ -210,6 +217,7 @@ def test_reader_tab_ui_initialization(qtbot):
             assert widget.camera_combo.isEnabled() is False
 
 
+# Anchor: reader-tab-init-no-cache
 def test_reader_tab_ui_initialization_no_cache(qtbot):
     """
     Verify ReaderTab UI initialization when settings are empty.
@@ -238,6 +246,7 @@ def mock_detector_worker_start(widget):
     widget.handle_camera_detection(camera_list)
 
 
+# Anchor: reader-tab-start-stop-threadpool
 @patch.object(
     ReaderTab,
     "start_camera_detection",
@@ -298,6 +307,7 @@ def test_reader_tab_start_stop_logic(mock_start_detection, qtbot, mock_cv2):
         assert widget.lbl_feed.text() == "Camera Off"
 
 
+# Anchor: reader-tab-handle-detection
 def test_reader_tab_handle_detection(qtbot):
     """
     Test that text updates and clipboard button enables when code is detected.
@@ -322,6 +332,7 @@ def test_reader_tab_handle_detection(qtbot):
         assert widget.txt_result.toPlainText() == test_code
 
 
+# Anchor: reader-tab-handle-error
 def test_reader_tab_handle_error(qtbot):
     """
     Test error handling popup logic.
@@ -348,6 +359,7 @@ def test_reader_tab_handle_error(qtbot):
                 mock_stop.assert_called_once()
 
 
+# Anchor: reader-tab-clipboard
 def test_reader_tab_copy_clipboard(qtbot):
     """
     Test that the clipboard method copies the correct text.
@@ -369,6 +381,7 @@ def test_reader_tab_copy_clipboard(qtbot):
             mock_clipboard.setText.assert_called_with("Secret Data")
 
 
+# Anchor: reader-tab-diagnostics
 def test_reader_tab_run_diagnostics(qtbot):
     """
     Test that run_diagnostics updates UI and starts the worker.
@@ -399,6 +412,7 @@ def test_reader_tab_run_diagnostics(qtbot):
                 mock_start.assert_called_with(mock_worker_instance)
 
 
+# Anchor: reader-tab-diagnostic-success
 def test_reader_tab_handle_diagnostic_result_success(qtbot):
     """
     Test handling a diagnostic report with available cameras.
@@ -429,6 +443,7 @@ def test_reader_tab_handle_diagnostic_result_success(qtbot):
         assert "Camera 1 is available" in widget.error_widget.msg_label.text()
 
 
+# Anchor: reader-tab-diagnostic-failure
 def test_reader_tab_handle_diagnostic_result_failure(qtbot):
     """
     Test handling a diagnostic report with NO available cameras.
@@ -450,6 +465,7 @@ def test_reader_tab_handle_diagnostic_result_failure(qtbot):
         assert "No working cameras found" in widget.error_widget.msg_label.text()
 
 
+# Anchor: reader-tab-switch-camera
 def test_reader_tab_switch_camera(qtbot):
     """
     Test switching the camera via the diagnostic result action.

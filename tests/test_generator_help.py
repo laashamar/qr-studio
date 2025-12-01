@@ -18,6 +18,7 @@ class TestGeneratorHelp(unittest.TestCase):
     def setUp(self):
         self.widget = GeneratorTab()
 
+    # Anchor: generator-help-button-exists
     def test_help_button_exists(self):
         """Verify the help button is created and added to the layout."""
         self.assertTrue(hasattr(self.widget, "help_button"))
@@ -27,6 +28,7 @@ class TestGeneratorHelp(unittest.TestCase):
             "Click for help on Error Correction Levels",
         )
 
+    # Anchor: generator-help-open-url
     @patch("src.generator.QDesktopServices.openUrl")
     def test_open_help_file(self, mock_open_url):
         """Verify open_help_file calls QDesktopServices.openUrl with correct path."""
@@ -35,6 +37,7 @@ class TestGeneratorHelp(unittest.TestCase):
         expected_url = QUrl.fromLocalFile(str(config.HELP_FILE_PATH))
         mock_open_url.assert_called_once_with(expected_url)
 
+    # Anchor: generator-help-file-exists
     def test_help_file_path_exists(self):
         """Verify the help file actually exists on disk."""
         self.assertTrue(
