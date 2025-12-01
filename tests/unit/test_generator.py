@@ -93,7 +93,7 @@ def test_schedule_preview_refresh_wifi(generator):
 
     # Mock helpers to ensure it returns a string and doesn't fail
     with patch(
-        "src.generator.helpers.make_wifi_data",
+        "src.content_builder.helpers.make_wifi_data",
         return_value="WIFI:S:MyWifi;T:WPA;P:123;;",
     ):
         with patch("src.generator.QRGeneratorWorker") as MockWorker:

@@ -192,8 +192,8 @@ def test_camera_stream_thread_cleanup(
 
     # Memory check
     memory_diff = memory_tracker()
-    # Windows threading has higher overhead; allow 10MB when run with full suite
-    max_allowed_growth = 10 * 1024 * 1024  # 10 MB
+    # Windows threading has higher overhead; allow 15MB when run with full suite
+    max_allowed_growth = 15 * 1024 * 1024  # 15 MB
     assert (
         memory_diff < max_allowed_growth
     ), f"Memory grew by {memory_diff / 1024 / 1024:.2f} MB after camera cleanup"

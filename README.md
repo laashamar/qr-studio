@@ -187,6 +187,7 @@ qr-studio/
 │   ├── reader.py            # Real-time camera scanner UI
 │   ├── image_reader.py      # Static image scanner UI
 │   ├── workers.py           # Background worker threads
+│   ├── content_builder.py   # Content builders registry
 │   ├── camera/              # Camera subsystem (SRP-compliant)
 │   │   ├── stream.py        # CameraStream orchestration
 │   │   ├── reconnection.py  # Reconnector (retry policy)
