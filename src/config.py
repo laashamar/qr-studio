@@ -111,3 +111,4 @@ FPS_LOG_INTERVAL_S = 10  # Interval for FPS stats
 MAX_RECONNECT_ATTEMPTS = 3
 RECONNECT_DELAY_MS = 500
 MAX_EMPTY_FRAMES = 5
+CAMERA_THREAD_JOIN_TIMEOUT_S = 3  # Timeout for joining camera thread on stop
