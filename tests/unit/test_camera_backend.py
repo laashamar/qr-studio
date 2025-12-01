@@ -14,6 +14,7 @@ from src import config
 from src.camera_backend import CameraStream
 
 
+# Anchor: camera-backend-mock-capture
 @pytest.fixture
 def mock_capture():
     """Mocks cv2.VideoCapture."""
@@ -24,6 +25,7 @@ def mock_capture():
         yield cap_instance
 
 
+# Anchor: camera-backend-init
 def test_camera_stream_initialization(mock_capture):
     """Test that CameraStream initializes correctly."""
     stream = CameraStream(src=0)
@@ -36,6 +38,7 @@ def test_camera_stream_initialization(mock_capture):
     mock_capture.set.assert_any_call(cv2.CAP_PROP_FRAME_HEIGHT, 480)
 
 
+# Anchor: camera-backend-start-stop
 def test_camera_stream_start_stop(mock_capture):
     """Test starting and stopping the thread."""
     stream = CameraStream(src=0)
@@ -51,6 +54,7 @@ def test_camera_stream_start_stop(mock_capture):
     mock_capture.release.assert_called()
 
 
+# Anchor: camera-backend-read
 def test_camera_stream_read(mock_capture):
     """Test reading frames."""
     stream = CameraStream(src=0)
@@ -77,6 +81,7 @@ def test_camera_stream_read(mock_capture):
     mock_capture.release.assert_called()
 
 
+# Anchor: camera-backend-reconnect
 @patch("src.camera_backend.time.sleep")
 @patch("src.camera_backend.time.time")
 def test_camera_stream_reconnect_logic(mock_time, mock_sleep, mock_capture):
@@ -105,6 +110,7 @@ def test_camera_stream_reconnect_logic(mock_time, mock_sleep, mock_capture):
     assert mock_capture.isOpened.call_count >= config.MAX_RECONNECT_ATTEMPTS
 
 
+# Anchor: camera-backend-watchdog
 @patch("src.camera_backend.time.time")
 def test_camera_stream_watchdog(mock_time, mock_capture):
     """Test that the watchdog logs a warning if stream stalls."""
@@ -148,6 +154,7 @@ def test_camera_stream_watchdog(mock_time, mock_capture):
     stream.logger.warning.assert_any_call("Watchdog: Stream stalled for 5.00s")
 
 
+# Anchor: camera-backend-empty-frames
 @patch("src.camera_backend.time.time")
 def test_camera_stream_empty_frame_handling(mock_time, mock_capture):
     """Test that consecutive empty frames trigger a warning and release."""
@@ -181,6 +188,7 @@ def test_camera_stream_empty_frame_handling(mock_time, mock_capture):
     assert mock_capture.release.call_count >= 1
 
 
+# Anchor: camera-backend-fps-logging
 @patch("src.camera_backend.time.time")
 def test_camera_stream_fps_logging(mock_time, mock_capture):
     """Test that FPS is logged at intervals."""

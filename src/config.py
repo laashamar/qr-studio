@@ -46,6 +46,7 @@ QR_COLOR_LIGHT = "white"
 # --- File I/O Settings ---
 DEFAULT_SAVE_FILENAME = "qr_code.svg"
 FILE_DIALOG_FILTER = "SVG Image (*.svg);;PNG Image (*.png);;PDF Document (*.pdf)"
+IMAGE_FILE_FILTER = "Images (*.png *.jpg *.jpeg *.bmp)"
 
 # --- Wi-Fi Encryption Settings ---
 WIFI_ENC_NONE = "nopass"

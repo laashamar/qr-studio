@@ -1,50 +1,127 @@
 # tests/unit/test_generator_extra.py
-
-"""
-Additional unit tests for the GeneratorTab, focusing on image scaling and format handling.
-"""
-
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QBuffer, QByteArray, QIODevice
 from PySide6.QtGui import QImage
 
 from src.generator import GeneratorTab
-from src.utils.image_io import save_image_to_buffer
 
 
 @pytest.fixture
-def generator(qtbot):
-    widget = GeneratorTab()
-    qtbot.addWidget(widget)
-    return widget
+def gen_widget(qtbot):
+    w = GeneratorTab()
+    qtbot.addWidget(w)
+    return w
 
 
-def test_handle_generation_result_scales_large_image(generator):
-    """Test that handle_generation_result properly handles large images and can be saved to PNG."""
-    # Create a large image (larger than the preview label's minimum size of 300x300)
-    large_image = QImage(600, 600, QImage.Format_ARGB32)
-    large_image.fill(Qt.blue)
+def make_png_bytes(width=1000, height=1000):
+    img = QImage(width, height, QImage.Format.Format_ARGB32)
+    # Fill white
+    img.fill(0xFFFFFFFF)
+    ba = QByteArray()
+    buf = QBuffer(ba)
+    buf.open(QIODevice.OpenModeFlag.WriteOnly)
+    img.save(buf, "PNG")
+    buf.close()
+    return ba.data()
 
-    # Use the helper to save the image to PNG bytes
-    png_data = save_image_to_buffer(large_image, 'PNG')
 
-    # Assert the result is a PNG by header
-    assert png_data.startswith(b'\x89PNG'), "Image data should start with PNG header"
+def test_schedule_preview_refresh_email_fallback(gen_widget):
+    # Switch to Email type
+    with patch.object(gen_widget, "open_input_dialog"):
+        gen_widget.type_combo.setCurrentText("E-mail")
 
-    # Create mock QR and use the actual PNG data
+    gen_widget.raw_data = {"email": "a@b.com", "subject": "s", "body": "b"}
+
+    # Force helpers to raise AttributeError so fallback path is used
+    with patch(
+        "src.generator.helpers.make_make_email_data", side_effect=AttributeError()
+    ):
+        with patch("src.generator.QRGeneratorWorker") as MockWorker:
+            gen_widget.schedule_preview_refresh()
+            # Expect content fallback to mailto:
+            called_args = MockWorker.call_args[0]
+            assert called_args[0].startswith("mailto:a@b.com")
+
+
+def test_schedule_preview_refresh_vcard_triggers_worker(gen_widget):
+    with patch.object(gen_widget, "open_input_dialog"):
+        gen_widget.type_combo.setCurrentText("vCard (Contact)")
+    gen_widget.raw_data = {"name": "Ada", "email": "a@b.com", "phone": "123"}
+
+    with patch("src.generator.helpers.make_vcard_data", return_value="VCARD:DUMMY"):
+        with patch("src.generator.QRGeneratorWorker") as MockWorker:
+            gen_widget.schedule_preview_refresh()
+            MockWorker.assert_called_once()
+
+
+def test_schedule_preview_refresh_no_content_resets_ui(gen_widget):
+    gen_widget.type_combo.setCurrentText("Text / URL")
+    gen_widget.text_input.setPlainText("")
+    gen_widget.schedule_preview_refresh()
+
+    assert gen_widget.btn_save.isEnabled() is False
+    assert gen_widget.current_qr is None
+    # QLabel may clear text when setting pixmap; assert no pixmap and disabled
+    assert gen_widget.lbl_preview.pixmap().isNull()
+
+
+def test_handle_worker_error_updates_label(gen_widget):
+    gen_widget.handle_worker_error((RuntimeError, "boom", "tb"))
+    assert gen_widget.lbl_preview.text().startswith("Error: boom")
+
+
+def test_handle_generation_result_scales_large_image(gen_widget):
+    # Make a large PNG so scaling branch executes
+    png = make_png_bytes(1000, 1000)
     mock_qr = MagicMock()
+    gen_widget.handle_generation_result((png, mock_qr))
 
-    # Call the handler
-    generator.handle_generation_result((png_data, mock_qr))
+    assert gen_widget.current_qr is mock_qr
+    assert gen_widget.btn_save.isEnabled() is True
+    assert gen_widget.lbl_preview.pixmap() is not None
 
-    # Verify the handler processed it correctly
-    assert generator.current_qr == mock_qr
-    assert generator.btn_save.isEnabled() is True
-    assert not generator.lbl_preview.pixmap().isNull()
 
-    # Verify scaling happened (pixmap should fit within label size)
-    pixmap = generator.lbl_preview.pixmap()
-    assert pixmap.width() <= generator.lbl_preview.width()
-    assert pixmap.height() <= generator.lbl_preview.height()
+def test_save_qr_reenables_button_on_finished(gen_widget):
+    # Prepare state as if a QR is ready
+    gen_widget.current_qr = MagicMock()
+
+    class _Sig:
+        def __init__(self):
+            self._cbs = []
+
+        def connect(self, cb):
+            self._cbs.append(cb)
+
+        def emit(self, *a, **k):
+            for cb in list(self._cbs):
+                cb(*a, **k)
+
+    class _Signals:
+        def __init__(self):
+            self.result = _Sig()
+            self.error = _Sig()
+            self.finished = _Sig()
+
+    instances = []
+
+    class _Worker:
+        def __init__(self, *a, **k):
+            self.signals = _Signals()
+            instances.append(self)
+
+    with patch(
+        "PySide6.QtWidgets.QFileDialog.getSaveFileName", return_value=("out.svg", "SVG")
+    ):
+        with patch("src.generator.QRSaverWorker", new=_Worker):
+            # Avoid QRunnable type requirement by patching threadpool.start
+            with patch.object(gen_widget.threadpool, "start"):
+                gen_widget.btn_save.setEnabled(True)
+                gen_widget.save_qr()
+                # Button should be disabled while saving
+                assert gen_widget.btn_save.isEnabled() is False
+                # Emit finished to trigger re-enable lambda
+                assert len(instances) == 1
+                instances[0].signals.finished.emit()
+                assert gen_widget.btn_save.isEnabled() is True

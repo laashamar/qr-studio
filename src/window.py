@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QMainWindow, QTabWidget, QVBoxLayout, QWidget
 
 from src import config
 from src.generator import GeneratorTab
+from src.image_reader import ImageReaderTab
 from src.reader import ReaderTab
 
 
@@ -39,6 +40,7 @@ class QRStudioWindow(QMainWindow):
         # Add the specific tabs
         self.init_generator_tab()
         self.init_reader_tab()
+        self.init_image_reader_tab()
 
         # Basic styling to ensure it doesn't look cramped
         main_layout.setContentsMargins(10, 10, 10, 10)
@@ -53,7 +55,13 @@ class QRStudioWindow(QMainWindow):
     def init_reader_tab(self):
         """
         Initializes the QR Reader/Camera tab.
-        Currently a placeholder until the reader module is implemented.
         """
         self.reader_tab = ReaderTab()
-        self.tabs.addTab(self.reader_tab, "Read QR")
+        self.tabs.addTab(self.reader_tab, "Read QR (Camera)")
+
+    def init_image_reader_tab(self):
+        """
+        Initializes the Image Reader tab.
+        """
+        self.image_reader_tab = ImageReaderTab()
+        self.tabs.addTab(self.image_reader_tab, "Open Image File")

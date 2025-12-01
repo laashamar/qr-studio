@@ -38,14 +38,14 @@ def detect_qr(frame: np.ndarray) -> Tuple[Optional[str], Optional[np.ndarray]]:
     return None, None
 
 
-def draw_bounding_box(frame: np.ndarray, bbox: np.ndarray) -> np.ndarray:
+def draw_bounding_box(frame: np.ndarray, bbox: Optional[np.ndarray]) -> np.ndarray:
     """
     Draws a bounding box around a detected QR code.
     Returns a new image copy to avoid side effects on the input frame.
 
     Args:
         frame: The original image frame.
-        bbox: The bounding box coordinates.
+        bbox: The bounding box coordinates (or None).
 
     Returns:
         A new image frame with the bounding box drawn.
