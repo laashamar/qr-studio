@@ -4,6 +4,7 @@ from unittest.mock import MagicMock, patch
 
 import numpy as np
 import pytest
+from PySide6.QtCore import QCoreApplication
 
 from src.image_reader import ImageReaderTab
 
@@ -27,7 +28,7 @@ def test_initial_state(image_reader_tab):
 # Anchor: image-reader-open-success
 @patch("src.image_reader.QFileDialog.getOpenFileName")
 @patch("src.workers.cv2.imread")
-@patch("src.image_reader.cv2.cvtColor")
+@patch("src.workers.cv2.cvtColor")
 @patch("src.workers.cv2.QRCodeDetector")
 def test_open_file_success(
     mock_detector_cls,
@@ -60,8 +61,6 @@ def test_open_file_success(
     image_reader_tab.threadpool.waitForDone(5000)
 
     # Process events to ensure signals are delivered
-    from PySide6.QtCore import QCoreApplication
-
     QCoreApplication.processEvents()
     qtbot.wait(50)
 
@@ -77,7 +76,7 @@ def test_open_file_success(
 # Anchor: image-reader-open-no-qr
 @patch("src.image_reader.QFileDialog.getOpenFileName")
 @patch("src.workers.cv2.imread")
-@patch("src.image_reader.cv2.cvtColor")
+@patch("src.workers.cv2.cvtColor")
 @patch("src.workers.cv2.QRCodeDetector")
 def test_open_file_no_qr(
     mock_detector_cls,
@@ -110,8 +109,6 @@ def test_open_file_no_qr(
     image_reader_tab.threadpool.waitForDone(5000)
 
     # Process events to ensure signals are delivered
-    from PySide6.QtCore import QCoreApplication
-
     QCoreApplication.processEvents()
     qtbot.wait(50)
 
@@ -141,8 +138,6 @@ def test_open_file_load_error(
     image_reader_tab.threadpool.waitForDone(5000)
 
     # Process events to ensure signals are delivered
-    from PySide6.QtCore import QCoreApplication
-
     QCoreApplication.processEvents()
     qtbot.wait(50)
 
