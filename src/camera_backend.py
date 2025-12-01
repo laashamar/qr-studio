@@ -149,7 +149,7 @@ class CameraStream:
             return self.grabbed, self.frame
 
     def stop(self):
-        """Stops the thread and releases resources."""
+        """Stops the thread and releases resources deterministically."""
         self.stopped = True
         # First release capture to signal any blocking read to return
         try:
