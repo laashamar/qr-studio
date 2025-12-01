@@ -6,6 +6,7 @@ Handles camera access, video streaming, and QR code detection.
 """
 
 import cv2
+import functools
 from PySide6.QtCore import Qt, QThreadPool, Signal, Slot
 from PySide6.QtGui import QGuiApplication, QImage, QPixmap
 from PySide6.QtMultimedia import QMediaDevices
@@ -241,6 +242,8 @@ class ReaderTab(QWidget):
         self.settings = SettingsManager()
         self.pending_start = False  # Flag to auto-start after detection
         self._switch_btn_connected = False  # Track signal connection state
+        # store the connected callable for btn_switch so we can reliably disconnect it later
+        self._switch_slot = None
 
         self.init_ui()
 
@@ -385,10 +388,7 @@ class ReaderTab(QWidget):
 
     @Slot()
     def start_camera(self):
-        """
-        Starts the camera worker.
-        If no cameras are known, triggers a scan first (Lazy Loading).
-        """
+        """Starts the camera worker."""
         # LAZY LOADING: If we have no cameras, scan first.
         if not self.available_cameras:
             self.lbl_feed.setText("Detecting cameras... Please wait.")
@@ -513,17 +513,21 @@ class ReaderTab(QWidget):
                 self.error_widget.btn_switch.setText(f"Switch to Camera {next_cam}")
                 self.error_widget.btn_switch.show()
 
-                # Disconnect previous connections to avoid multiple calls
-                if self._switch_btn_connected:
+                # Disconnect previous connection (if any) using the exact callable we stored.
+                # Disconnecting anonymous lambdas is unreliable because you cannot
+                # reference the original callable to disconnect it later.
+                if self._switch_slot is not None:
                     try:
-                        self.error_widget.btn_switch.clicked.disconnect()
-                    except RuntimeError as e:
-                        self.logger.debug("Failed to disconnect signal (likely not connected): %s", e)
+                        self.error_widget.btn_switch.clicked.disconnect(self._switch_slot)
+                    except Exception:
+                        # Ignore disconnect errors — safest behavior for UI cleanup.
+                        pass
+                    self._switch_slot = None
                     self._switch_btn_connected = False
 
-                self.error_widget.btn_switch.clicked.connect(
-                    lambda: self.switch_camera(next_cam)
-                )
+                # Store the callable used for connection so we can disconnect it later.
+                self._switch_slot = functools.partial(self.switch_camera, next_cam)
+                self.error_widget.btn_switch.clicked.connect(self._switch_slot)
                 self._switch_btn_connected = True
             else:
                 self.error_widget.msg_label.setText(
