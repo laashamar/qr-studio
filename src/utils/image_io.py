@@ -2,7 +2,7 @@ from PySide6.QtCore import QBuffer, QIODevice
 from PySide6.QtGui import QImage
 
 
-def save_image_to_buffer(image: QImage, fmt='PNG', quality: int = -1) -> bytes:
+def save_image_to_buffer(image: QImage, fmt="PNG", quality: int = -1) -> bytes:
     """
     Save QImage to a memory buffer and return bytes.
     Accepts format as bytes/bytearray/memoryview or str for compatibility.
@@ -15,7 +15,7 @@ def save_image_to_buffer(image: QImage, fmt='PNG', quality: int = -1) -> bytes:
             fmt = str(fmt)
 
     if fmt is None:
-        fmt = 'PNG'
+        fmt = "PNG"
 
     buf = QBuffer()
     opened = buf.open(QIODevice.WriteOnly)
