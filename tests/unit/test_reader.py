@@ -190,20 +190,24 @@ def test_reader_tab_ui_initialization(qtbot):
     """
     # Patch start_camera_detection to prevent thread spawning
     with patch.object(ReaderTab, "start_camera_detection") as mock_start:
-        widget = ReaderTab()
-        qtbot.addWidget(widget)
+        # Patch SettingsManager to return no cameras
+        with patch("src.reader.SettingsManager") as MockSettings:
+            MockSettings.return_value.get_known_cameras.return_value = []
 
-        # Verify thread was NOT started (lazy loading)
-        mock_start.assert_not_called()
+            widget = ReaderTab()
+            qtbot.addWidget(widget)
 
-        assert widget.lbl_feed.text() == "Camera Off"
-        # Start button is enabled to allow manual detection trigger
-        assert widget.btn_start.isEnabled() is True
-        assert widget.btn_stop.isEnabled() is False
-        assert widget.camera_worker is None
-        # Combo box is present but showing initial text and disabled
-        assert widget.camera_combo.currentText() == "Click Start to detect..."
-        assert widget.camera_combo.isEnabled() is False
+            # Verify thread was NOT started (lazy loading)
+            mock_start.assert_not_called()
+
+            assert widget.lbl_feed.text() == "Camera Off"
+            # Start button is enabled to allow manual detection trigger
+            assert widget.btn_start.isEnabled() is True
+            assert widget.btn_stop.isEnabled() is False
+            assert widget.camera_worker is None
+            # Combo box is present but showing initial text and disabled
+            assert widget.camera_combo.currentText() == "Click Start to detect..."
+            assert widget.camera_combo.isEnabled() is False
 
 
 def test_reader_tab_ui_initialization_no_cache(qtbot):
