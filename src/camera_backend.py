@@ -149,8 +149,16 @@ class CameraStream:
             return self.grabbed, self.frame
 
     def stop(self):
-        """Stops the thread and releases resources."""
+        """Stops the thread and releases resources deterministically."""
         self.stopped = True
+        # First release capture to signal any blocking read to return
+        try:
+            if self.stream:
+                self.stream.release()
+        except cv2.error:
+            # OpenCV error during release - stream may already be released
+            pass
+        # Then join the thread
         if self.thread.is_alive():
             self.thread.join()
 
