@@ -12,18 +12,21 @@ from src.reporting import (
 )
 
 
+# Anchor: reporting-mock-platformdirs
 @pytest.fixture
 def mock_platformdirs(tmp_path):
     with patch("src.reporting.config.USER_DATA_DIR", new=tmp_path / "app_data") as mock:
         yield mock
 
 
+# Anchor: reporting-mock-webbrowser
 @pytest.fixture
 def mock_webbrowser():
     with patch("src.reporting.webbrowser.open") as mock:
         yield mock
 
 
+# Anchor: reporting-generate-bundle-success
 def test_generate_report_bundle(tmp_path, mock_platformdirs, mock_webbrowser):
     # Setup source files
     report_path = tmp_path / "report.html"
@@ -61,6 +64,7 @@ def test_generate_report_bundle(tmp_path, mock_platformdirs, mock_webbrowser):
     mock_webbrowser.assert_called_once()
 
 
+# Anchor: reporting-inject-clean
 def test_inject_navigation_clean_log(tmp_path):
     """Test injection with a clean log (State A - Thumbs Up)."""
     html_file = tmp_path / "test_report.html"
@@ -93,6 +97,7 @@ def test_inject_navigation_clean_log(tmp_path):
     assert f'href="./{config.LOG_FILENAME}"' in content
 
 
+# Anchor: reporting-inject-error
 def test_inject_navigation_error_log(tmp_path):
     """Test injection with a dirty log (State B - Warning)."""
     html_file = tmp_path / "test_report.html"
@@ -115,6 +120,7 @@ def test_inject_navigation_error_log(tmp_path):
     assert "⚠️" in content  # Warning icon
 
 
+# Anchor: reporting-inject-missing
 def test_inject_navigation_missing_log(tmp_path):
     """Test injection when log file is missing."""
     html_file = tmp_path / "test_report.html"
@@ -131,6 +137,7 @@ def test_inject_navigation_missing_log(tmp_path):
     assert "log-btn-error" in content
 
 
+# Anchor: reporting-prune-old
 def test_prune_old_reports(tmp_path):
     """
     Test pruning logic with logger mocked to prevent polluting the test report.
@@ -158,6 +165,7 @@ def test_prune_old_reports(tmp_path):
     assert remaining_names[0] == "2025-01-06_00-00-00"
 
 
+# Anchor: reporting-generate-bundle-browser-error
 def test_generate_report_bundle_browser_error(
     tmp_path, mock_platformdirs, mock_webbrowser
 ):

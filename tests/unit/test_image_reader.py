@@ -7,6 +7,7 @@ import pytest
 from src.image_reader import ImageReaderTab
 
 
+# Anchor: image-reader-fixture
 @pytest.fixture
 def image_reader_tab(qtbot):
     tab = ImageReaderTab()
@@ -14,6 +15,7 @@ def image_reader_tab(qtbot):
     return tab
 
 
+# Anchor: image-reader-initial-state
 def test_initial_state(image_reader_tab):
     """Test the initial state of the UI components."""
     assert image_reader_tab.lbl_preview.text() == "No image loaded"
@@ -21,6 +23,7 @@ def test_initial_state(image_reader_tab):
     assert not image_reader_tab.btn_copy.isEnabled()
 
 
+# Anchor: image-reader-open-success
 @patch("src.image_reader.QFileDialog.getOpenFileName")
 @patch("src.image_reader.cv2.imread")
 @patch("src.image_reader.cv2.cvtColor")
@@ -63,6 +66,7 @@ def test_open_file_success(
     assert image_reader_tab.lbl_preview.pixmap() is not None
 
 
+# Anchor: image-reader-open-no-qr
 @patch("src.image_reader.QFileDialog.getOpenFileName")
 @patch("src.image_reader.cv2.imread")
 @patch("src.image_reader.cv2.cvtColor")
@@ -100,6 +104,7 @@ def test_open_file_no_qr(
     assert not image_reader_tab.btn_copy.isEnabled()
 
 
+# Anchor: image-reader-open-error
 @patch("src.image_reader.QFileDialog.getOpenFileName")
 @patch("src.image_reader.cv2.imread")
 @patch("src.image_reader.QMessageBox.critical")
@@ -121,6 +126,7 @@ def test_open_file_load_error(
     assert image_reader_tab.lbl_preview.text() == "No image loaded"
 
 
+# Anchor: image-reader-clipboard
 @patch("src.image_reader.QGuiApplication.clipboard")
 def test_copy_to_clipboard(mock_clipboard, image_reader_tab):
     """Test copying result to clipboard."""
