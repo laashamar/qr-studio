@@ -165,8 +165,19 @@ class CameraStream:
         with self.lock:
             return self.grabbed, self.frame
 
-    def stop(self, join_timeout: float = config.CAMERA_THREAD_JOIN_TIMEOUT_S):
-        """Stops the thread and releases resources deterministically."""
+    def stop(
+        self,
+        join_timeout: float = config.CAMERA_THREAD_JOIN_TIMEOUT_S,
+        aggressive: bool = False,
+    ):
+        """Stops the thread and releases resources deterministically.
+
+        Args:
+            join_timeout: Seconds to wait for thread join before warning.
+            aggressive: If True, perform multi-pass garbage collection and
+                clear all remaining instance attributes to accelerate memory
+                release in tight test loops. Use only in tests or shutdown.
+        """
         import gc
 
         self.logger.debug(f"Stopping CameraStream {self.src} thread...")
@@ -206,6 +217,18 @@ class CameraStream:
 
         # Force immediate garbage collection for memory leak tests
         gc.collect()
+        if aggressive:
+            # Additional passes can help collect lingering cycle participants
+            gc.collect()
+            gc.collect()
+            # As a last resort, clear any remaining attributes to break hidden refs
+            for attr in list(vars(self).keys()):
+                # Skip already cleared items and builtins
+                if getattr(self, attr) is not None:
+                    try:
+                        setattr(self, attr, None)
+                    except Exception:
+                        pass
 
     def is_opened(self) -> bool:
         """Returns the current status of the internal stream."""

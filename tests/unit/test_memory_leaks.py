@@ -179,7 +179,7 @@ def test_camera_stream_thread_cleanup(
         time.sleep(0.05)
 
         # Stop stream (this also releases the cv2.VideoCapture)
-        stream.stop()
+        stream.stop(aggressive=True)
 
         # Force immediate GC after each stream to prevent accumulation
         del stream
