@@ -5,9 +5,8 @@ Image Reader Module for QR Studio.
 Handles loading static images and detecting QR codes within them.
 """
 
-import cv2
 from PySide6.QtCore import Qt, QThreadPool, Slot
-from PySide6.QtGui import QGuiApplication, QImage, QPixmap
+from PySide6.QtGui import QGuiApplication, QPixmap
 from PySide6.QtWidgets import (
     QFileDialog,
     QGroupBox,
@@ -133,17 +132,7 @@ class ImageReaderTab(QWidget):
             self.lbl_preview.setText("Failed to load image")
             return
 
-        img = result["image"]
-
-        # Update Preview
-        # Convert BGR (OpenCV) -> RGB (Qt)
-        rgb_img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
-        h, w, ch = rgb_img.shape
-        bytes_per_line = ch * w
-        qt_image = QImage(
-            rgb_img.data, w, h, bytes_per_line, QImage.Format.Format_RGB888
-        ).copy()
-
+        qt_image = result["image"]
         pixmap = QPixmap.fromImage(qt_image)
 
         # Scale pixmap to fit label if too large, keeping aspect ratio

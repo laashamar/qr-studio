@@ -12,6 +12,7 @@ import sys
 import cv2
 import segno
 from PySide6.QtCore import Signal
+from PySide6.QtGui import QImage
 
 from src import config
 from src.camera_backend import CameraStream
@@ -107,7 +108,7 @@ class ImageProcessingWorker(SafeRunnable):
     def work(self):
         """
         Loads the image, detects QR code, and returns the results.
-        Result is a dict with image, qr_data, and error fields.
+        Result is a dict with image (QImage), qr_data, and error fields.
         """
 
         # Load image
@@ -122,9 +123,19 @@ class ImageProcessingWorker(SafeRunnable):
         detector = cv2.QRCodeDetector()
         data, bbox, _ = detector.detectAndDecode(img)
 
+        # Convert BGR (OpenCV) -> RGB (Qt) and create QImage
+        # Copy the image to ensure data ownership is transferred safely
+        # (QImage from buffer shares memory by default)
+        rgb_frame = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+        h, w, ch = rgb_frame.shape
+        bytes_per_line = ch * w
+        qt_image = QImage(
+            rgb_frame.data, w, h, bytes_per_line, QImage.Format.Format_RGB888
+        ).copy()
+
         # Return results
         result = {
-            "image": img,
+            "image": qt_image,
             "qr_data": data if data else None,
             "error": None,
         }
