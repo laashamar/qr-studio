@@ -148,27 +148,38 @@ class CameraStream:
         with self.lock:
             return self.grabbed, self.frame
 
-    def stop(self):
+    def stop(self, join_timeout: float = 2.0):
         """Stops the thread and releases resources deterministically."""
+        import gc
+
+        # Signal thread to stop
         self.stopped = True
-        # First release capture to signal any blocking read to return
+
+        # Release capture to signal any blocking read to return
         try:
             if self.stream:
                 self.stream.release()
-        except cv2.error:
+        except (cv2.error, Exception):
             # OpenCV error during release - stream may already be released
             pass
-        # Then join the thread
-        if self.thread.is_alive():
-            self.thread.join()
 
-        # Release the camera resource
-        self._safe_release()
+        # Join the thread with timeout
+        if self.thread is not None and self.thread.is_alive():
+            self.thread.join(timeout=join_timeout)
+
+        # Clear thread reference to allow GC
+        self.thread = None
+
+        # Clear stream reference to allow GC
+        self.stream = None
 
         # Explicitly clear the frame buffer to free memory
         with self.lock:
             self.frame = None
             self.grabbed = False
 
+        # Help garbage collector in tests
+        gc.collect()
+
     def is_opened(self) -> bool:
-        return self.stream.isOpened()
+        return self.stream is not None and self.stream.isOpened()
