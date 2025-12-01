@@ -13,6 +13,7 @@ QR Studio is a privacy-focused, feature-rich desktop application that eliminates
 ## ✨ Features
 
 ### 🎨 **QR Code Generator**
+
 - **Professional Output**: Generate vector SVG files for print-ready quality, plus PNG and PDF formats
 - **Rich Content Types**: Text, URLs, Wi-Fi credentials, vCard contacts, Email, Phone numbers, and SMS
 - **Asynchronous Processing**: Non-blocking UI with worker threads ensures smooth operation even with large QR codes
@@ -20,6 +21,7 @@ QR Studio is a privacy-focused, feature-rich desktop application that eliminates
 - **Live Preview**: Real-time preview updates as you type or adjust settings
 
 ### 📷 **Real-Time Camera Scanner**
+
 - **Computer Vision Powered**: Uses OpenCV for robust QR code detection from any webcam
 - **Visual Feedback**: Live bounding box overlay shows detected codes in real-time
 - **Multi-Camera Support**: Automatic detection and switching between multiple cameras
@@ -27,11 +29,13 @@ QR Studio is a privacy-focused, feature-rich desktop application that eliminates
 - **Privacy First**: All processing happens locally—no data leaves your machine
 
 ### 🖼️ **Image File Scanner**
+
 - **Batch Processing Ready**: Decode QR codes from existing image files (PNG, JPG, JPEG, BMP)
 - **Visual Preview**: See the source image alongside decoded content
 - **One-Click Copy**: Instantly copy decoded content to clipboard
 
 ### 🏗️ **Architecture & Quality**
+
 - **Clean Architecture**: Separation of concerns with dedicated modules for UI, logic, and vision
 - **Thread-Safe**: Worker pattern with `QThreadPool` prevents UI freezing
 - **Memory Safe**: Comprehensive memory leak tests verify proper resource cleanup
@@ -60,6 +64,7 @@ QR Studio is a privacy-focused, feature-rich desktop application that eliminates
 
 - **Python 3.12 or higher** ([Download](https://www.python.org/downloads/))
 - **Poetry** for dependency management:
+
   ```bash
   pip install poetry
   ```
@@ -67,17 +72,20 @@ QR Studio is a privacy-focused, feature-rich desktop application that eliminates
 ### Installation
 
 1. **Clone the repository:**
+
    ```bash
    git clone https://github.com/laashamar/qr-studio.git
    cd qr-studio
    ```
 
 2. **Install dependencies:**
+
    ```bash
    poetry install
    ```
 
 3. **Run the application:**
+
    ```bash
    poetry run python -m src.main
    ```
@@ -85,6 +93,7 @@ QR Studio is a privacy-focused, feature-rich desktop application that eliminates
 ### First Launch
 
 On first launch, QR Studio will guide you through a quick setup wizard to configure:
+
 - Default country code for phone number validation
 - Regional preferences for vCard generation
 
@@ -123,16 +132,19 @@ On first launch, QR Studio will guide you through a quick setup wizard to config
 ### Running Tests
 
 Run the full test suite:
+
 ```bash
 poetry run pytest
 ```
 
 Run with coverage report:
+
 ```bash
 poetry run pytest --cov=src --cov-report=html
 ```
 
 Run specific test categories:
+
 ```bash
 # Unit tests only
 poetry run pytest tests/unit/
@@ -147,23 +159,26 @@ poetry run pytest tests/unit/test_memory_leaks.py
 ### Code Quality
 
 Format code with Black:
+
 ```bash
 poetry run black src/ tests/
 ```
 
 Lint with Ruff:
+
 ```bash
 poetry run ruff check src/ tests/
 ```
 
 Run pre-commit hooks:
+
 ```bash
 poetry run pre-commit run --all-files
 ```
 
 ### Project Structure
 
-```
+```text
 qr-studio/
 ├── src/
 │   ├── main.py              # Application entry point
@@ -194,20 +209,26 @@ qr-studio/
 ## 🧵 Architecture Highlights
 
 ### Threaded Worker Pattern
+
 QR Studio uses Qt's `QThreadPool` and custom `SafeRunnable` workers to ensure:
+
 - UI remains responsive during CPU-intensive operations
 - Camera I/O doesn't block the event loop
 - Proper error handling with signal-based communication
 
 ### Memory Safety
+
 Comprehensive memory leak tests verify:
+
 - QPixmap/QImage objects are properly released
 - Worker threads clean up after completion
 - Camera streams release resources on stop
 - Widgets are garbage collected when deleted
 
 ### Hardware Mocking
+
 All hardware-dependent code (cameras, file dialogs, clipboard) is fully mockable for:
+
 - Headless CI/CD execution
 - Deterministic test results
 - Fast test execution (111 tests in ~20 seconds)
@@ -266,4 +287,6 @@ Project Link: [https://github.com/laashamar/qr-studio](https://github.com/laasha
 
 ---
 
-**Made with ❤️ using Python and Qt**
+<div align="center">
+  <p><em>Made with ❤️ using Python and Qt</em></p>
+</div>
