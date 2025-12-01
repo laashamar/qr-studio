@@ -287,6 +287,10 @@ Project Link: [https://github.com/laashamar/qr-studio](https://github.com/laasha
 
 ---
 
+<!-- markdownlint-disable MD033 -->
 <div align="center">
-  <p><em>Made with ❤️ using Python and Qt</em></p>
+
+*Made with ❤️ using Python and Qt*
+
 </div>
+<!-- markdownlint-enable MD033 -->
