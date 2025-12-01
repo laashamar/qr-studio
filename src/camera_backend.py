@@ -151,9 +151,15 @@ class CameraStream:
     def stop(self):
         """Stops the thread and releases resources."""
         self.stopped = True
+        # First release capture to signal any blocking read to return
+        try:
+            if self.stream:
+                self.stream.release()
+        except Exception:
+            pass
+        # Then join the thread
         if self.thread.is_alive():
-            self.thread.join()
-        self.stream.release()
+            self.thread.join(timeout=2.0)
 
     def is_opened(self) -> bool:
         return self.stream.isOpened()
