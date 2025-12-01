@@ -5,8 +5,9 @@ Reader Module for QR Studio.
 Handles camera access, video streaming, and QR code detection.
 """
 
-import cv2
 import functools
+
+import cv2
 from PySide6.QtCore import Qt, QThreadPool, Signal, Slot
 from PySide6.QtGui import QGuiApplication, QImage, QPixmap
 from PySide6.QtMultimedia import QMediaDevices
@@ -242,7 +243,8 @@ class ReaderTab(QWidget):
         self.settings = SettingsManager()
         self.pending_start = False  # Flag to auto-start after detection
         self._switch_btn_connected = False  # Track signal connection state
-        # store the connected callable for btn_switch so we can reliably disconnect it later
+        # store the connected callable for btn_switch so we can reliably
+        # disconnect it later
         self._switch_slot = None
 
         self.init_ui()
@@ -513,12 +515,14 @@ class ReaderTab(QWidget):
                 self.error_widget.btn_switch.setText(f"Switch to Camera {next_cam}")
                 self.error_widget.btn_switch.show()
 
-                # Disconnect previous connection (if any) using the exact callable we stored.
-                # Disconnecting anonymous lambdas is unreliable because you cannot
-                # reference the original callable to disconnect it later.
+                # Disconnect previous connection (if any) using the exact callable
+                # we stored. Disconnecting anonymous lambdas is unreliable because
+                # you cannot reference the original callable to disconnect it later.
                 if self._switch_slot is not None:
                     try:
-                        self.error_widget.btn_switch.clicked.disconnect(self._switch_slot)
+                        self.error_widget.btn_switch.clicked.disconnect(
+                            self._switch_slot
+                        )
                     except Exception:
                         # Ignore disconnect errors — safest behavior for UI cleanup.
                         pass

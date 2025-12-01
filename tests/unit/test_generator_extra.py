@@ -24,7 +24,7 @@ def make_png_bytes(width=1000, height=1000):
     buf.open(QIODevice.OpenModeFlag.WriteOnly)
     img.save(buf, "PNG")
     buf.close()
-    return bytes(ba)
+    return ba.data()
 
 
 def test_schedule_preview_refresh_email_fallback(gen_widget):
