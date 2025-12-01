@@ -16,7 +16,7 @@ def _isolated_settings():
     return s
 
 
-def test_known_cameras_roundtrip_and_sanitization(tmp_path):
+def test_known_cameras_roundtrip_and_sanitization():
     s = _isolated_settings()
 
     # Mixed valid/invalid entries; indices as strings should be cast to int
