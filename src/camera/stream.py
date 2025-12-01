@@ -96,56 +96,63 @@ class CameraStream:
         """
         empty_frame_count = 0
 
-        while not self.stopped:
-            # 1. Reconnection Check
-            if not self._is_stream_open():
-                # Pass the initialization method to the reconnector handler
-                if not self.reconnector.attempt_reconnect(self._initialize_stream):
-                    self.stopped = True
-                    break
-                continue
+        try:
+            while not self.stopped:
+                # 1. Reconnection Check
+                if not self._is_stream_open():
+                    # Pass the initialization method to the reconnector handler
+                    if not self.reconnector.attempt_reconnect(self._initialize_stream):
+                        self.stopped = True
+                        break
+                    continue
 
-            # 2. Watchdog Check (warns if previous frame took too long)
-            self.watchdog.check_and_warn(self.src)
+                # 2. Watchdog Check (warns if previous frame took too long)
+                self.watchdog.check_and_warn(self.src)
 
-            try:
-                grabbed, frame = self.stream.read()
-            except Exception as e:
-                self.logger.error(f"Error reading frame: {e}")
-                grabbed = False
-                frame = None
+                try:
+                    grabbed, frame = self.stream.read()
+                except Exception as e:
+                    self.logger.error(f"Error reading frame: {e}")
+                    grabbed = False
+                    frame = None
 
-            if grabbed:
-                # 3. Successful Frame Handling
-                with self.lock:
-                    self.grabbed = grabbed
-                    self.frame = frame
+                if grabbed:
+                    # 3. Successful Frame Handling
+                    with self.lock:
+                        self.grabbed = grabbed
+                        self.frame = frame
 
-                # Reset state/timers in helper classes
-                self.watchdog.reset_timer()
-                self.reconnector.reset_attempts()
-                self.fps_monitor.tick()
+                    # Reset state/timers in helper classes
+                    self.watchdog.reset_timer()
+                    self.reconnector.reset_attempts()
+                    self.fps_monitor.tick()
 
-                empty_frame_count = 0
-            else:
-                # 4. Failed Frame Handling (no frame grabbed)
-                empty_frame_count += 1
-                if empty_frame_count > config.MAX_EMPTY_FRAMES:
-                    self.logger.warning(
-                        f"Camera {self.src} consecutive empty frames: "
-                        f"{empty_frame_count}. Initiating stream reset."
-                    )
-                    # Trigger recovery sequence by releasing stream
-                    # and forcing reconnection
-                    self._safe_release()
-                    empty_frame_count = 0  # Reset counter
-                    continue  # Jump to the start of the while loop for stream check
+                    empty_frame_count = 0
+                else:
+                    # 4. Failed Frame Handling (no frame grabbed)
+                    empty_frame_count += 1
+                    if empty_frame_count > config.MAX_EMPTY_FRAMES:
+                        self.logger.warning(
+                            f"Camera {self.src} consecutive empty frames: "
+                            f"{empty_frame_count}. Initiating stream reset."
+                        )
+                        # Trigger recovery sequence by releasing stream
+                        # and forcing reconnection
+                        self._safe_release()
+                        empty_frame_count = 0  # Reset counter
+                        continue  # Jump to the start of the while loop for stream check
 
-            # 5. FPS Logging
-            self.fps_monitor.log_if_interval_passed()
+                # 5. FPS Logging
+                self.fps_monitor.log_if_interval_passed()
 
-        # Ensure stream is released when thread exits
-        self._safe_release()
+        except Exception as e:
+            self.logger.critical(f"CameraStream {self.src} thread crashed: {e}")
+            import traceback
+
+            self.logger.debug(traceback.format_exc())
+        finally:
+            # Ensure stream is released when thread exits
+            self._safe_release()
 
     def _safe_release(self):
         """Thread-safe release of the camera stream."""
