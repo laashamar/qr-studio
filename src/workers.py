@@ -12,6 +12,7 @@ import sys
 import cv2
 import segno
 from PySide6.QtCore import Signal
+from PySide6.QtGui import QImage
 
 from src import config
 from src.camera_backend import CameraStream
@@ -91,6 +92,54 @@ class QRSaverWorker(SafeRunnable):
             light=config.QR_COLOR_LIGHT,
         )
         self.signals.result.emit(self.file_path)
+
+
+class ImageProcessingWorker(SafeRunnable):
+    """
+    Worker thread for loading and processing image files asynchronously.
+    Handles image loading and QR code detection without blocking the UI.
+    """
+
+    def __init__(self, file_path: str):
+        super().__init__()
+        self.file_path = file_path
+        self.signals = WorkerSignals()
+
+    def work(self):
+        """
+        Loads the image, detects QR code, and returns the results.
+        Result is a dict with image (QImage), qr_data, and error fields.
+        """
+
+        # Load image
+        img = cv2.imread(self.file_path)
+        if img is None:
+            self.signals.result.emit(
+                {"image": None, "qr_data": None, "error": "Could not load image."}
+            )
+            return
+
+        # Detect QR Code
+        detector = cv2.QRCodeDetector()
+        data, bbox, _ = detector.detectAndDecode(img)
+
+        # Convert BGR (OpenCV) -> RGB (Qt) and create QImage
+        # Copy the image to ensure data ownership is transferred safely
+        # (QImage from buffer shares memory by default)
+        rgb_frame = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+        h, w, ch = rgb_frame.shape
+        bytes_per_line = ch * w
+        qt_image = QImage(
+            rgb_frame.data, w, h, bytes_per_line, QImage.Format.Format_RGB888
+        ).copy()
+
+        # Return results
+        result = {
+            "image": qt_image,
+            "qr_data": data if data else None,
+            "error": None,
+        }
+        self.signals.result.emit(result)
 
 
 class CameraDiagnosticWorker(SafeRunnable):
