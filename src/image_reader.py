@@ -6,7 +6,7 @@ Handles loading static images and detecting QR codes within them.
 """
 
 import cv2
-from PySide6.QtCore import Qt, Slot
+from PySide6.QtCore import Qt, QThreadPool, Slot
 from PySide6.QtGui import QGuiApplication, QImage, QPixmap
 from PySide6.QtWidgets import (
     QFileDialog,
@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 )
 
 from src import config, styles
+from src.workers import ImageProcessingWorker
 
 
 class ImageReaderTab(QWidget):
@@ -31,6 +32,7 @@ class ImageReaderTab(QWidget):
 
     def __init__(self):
         super().__init__()
+        self.threadpool = QThreadPool()
         self.init_ui()
 
     def init_ui(self):
@@ -106,15 +108,34 @@ class ImageReaderTab(QWidget):
 
     def process_image(self, file_path: str):
         """
-        Loads the image, updates the preview, and attempts to detect a QR code.
+        Starts asynchronous image loading and QR detection.
         """
-        # 1. Load Image using OpenCV
-        img = cv2.imread(file_path)
-        if img is None:
-            QMessageBox.critical(self, "Error", "Could not load image.")
+        # Show loading state
+        self.lbl_preview.setText("Loading image...")
+        self.txt_result.clear()
+        self.btn_copy.setEnabled(False)
+        self.btn_open.setEnabled(False)
+
+        # Start worker
+        worker = ImageProcessingWorker(file_path)
+        worker.signals.result.connect(self.handle_processing_result)
+        worker.signals.error.connect(self.handle_processing_error)
+        worker.signals.finished.connect(lambda: self.btn_open.setEnabled(True))
+        self.threadpool.start(worker)
+
+    @Slot(dict)
+    def handle_processing_result(self, result: dict):
+        """
+        Handles the result from the image processing worker.
+        """
+        if result["error"]:
+            QMessageBox.critical(self, "Error", result["error"])
+            self.lbl_preview.setText("Failed to load image")
             return
 
-        # 2. Update Preview
+        img = result["image"]
+
+        # Update Preview
         # Convert BGR (OpenCV) -> RGB (Qt)
         rgb_img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
         h, w, ch = rgb_img.shape
@@ -139,16 +160,21 @@ class ImageReaderTab(QWidget):
         self.lbl_preview.setPixmap(pixmap)
         self.lbl_preview.setText("")  # Clear text
 
-        # 3. Detect QR Code
-        detector = cv2.QRCodeDetector()
-        data, bbox, _ = detector.detectAndDecode(img)
-
-        if data:
-            self.txt_result.setText(data)
+        # Update result text
+        if result["qr_data"]:
+            self.txt_result.setText(result["qr_data"])
             self.btn_copy.setEnabled(True)
         else:
             self.txt_result.setText("No QR code detected.")
             self.btn_copy.setEnabled(False)
+
+    @Slot(tuple)
+    def handle_processing_error(self, error_info):
+        """Handles errors from the worker."""
+        _, value, _ = error_info
+        QMessageBox.critical(self, "Error", f"Processing failed: {value}")
+        self.lbl_preview.setText("Error loading image")
+        self.btn_copy.setEnabled(False)
 
     @Slot()
     def copy_to_clipboard(self):
