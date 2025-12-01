@@ -134,7 +134,7 @@ with patch("src.generator.QRSaverWorker") as MockSave:
   MockSave.assert_called_once()
 ```
 
-1) Mock Segno directly when testing pure generation logic
+2) Mock Segno directly when testing pure generation logic
 
 Patch where Segno is imported by the module under test:
 
@@ -158,6 +158,53 @@ Notes:
 
 - Prefer mocking workers in UI tests and mocking Segno in unit tests targeting generation specifics.
 - For saver tests, prefer real filesystem via `tmp_path` and a real `segno.make(...)` object to validate SVG output, as done in `tests/unit/test_workers.py`.
+
+### Content Builders and Segno Helpers
+
+Since Phase 2 (content builder extraction), QR content construction for WiFi, vCard, Email, Phone, and SMS has been delegated to `src/content_builder.py`. The `GeneratorTab` now retrieves builders from the `CONTENT_BUILDERS` registry and calls `builder.build(data)`.
+
+**Key Testing Pattern:**
+
+When testing generator UI logic that triggers content building, patch the helpers at their new import location:
+
+```python
+from unittest.mock import patch
+
+# Test WiFi QR generation in GeneratorTab
+with patch("src.content_builder.helpers.make_wifi_data", return_value="WIFI:..."):
+    with patch("src.generator.QRGeneratorWorker") as MockWorker:
+        generator.schedule_preview_refresh()
+        MockWorker.assert_called_once()
+        # Verify the content passed to the worker came from the builder
+
+# Test email fallback behavior (AttributeError → mailto:)
+with patch("src.content_builder.helpers.make_make_email_data", side_effect=AttributeError()):
+    builder = CONTENT_BUILDERS[config.QR_TYPE_EMAIL]
+    content = builder.build({"email": "test@example.com"})
+    assert content == "mailto:test@example.com"
+```
+
+**What to Mock:**
+
+- `src.content_builder.helpers.make_wifi_data` for WiFi content
+- `src.content_builder.helpers.make_vcard_data` for vCard content
+- `src.content_builder.helpers.make_make_email_data` for email content (with fallback testing)
+
+**What NOT to Mock:**
+
+- Phone and SMS builders use simple string formatting (`tel:`, `sms:`), so no helpers are involved—test them directly.
+
+**Cross-References:**
+
+- Content builder unit tests: `tests/unit/test_content_builder.py` (lines 1-58)
+- Generator tests with updated patches: `tests/unit/test_generator.py` (line 96), `tests/unit/test_generator_extra.py` (lines 39, 53)
+- Builder registry and implementations: `src/content_builder.py`
+
+This pattern ensures that:
+
+1. UI tests verify delegation to the registry without coupling to helper implementation
+2. Builder unit tests verify helper usage and fallback behavior in isolation
+3. Patch paths remain correct after architectural refactoring
 
 ### Fixtures We Reuse
 
