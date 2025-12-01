@@ -41,12 +41,12 @@ def test_report_css_valid_syntax():
     # Check for balanced braces
     open_braces = css.count("{")
     close_braces = css.count("}")
-    assert open_braces == close_braces, (
-        f"Unbalanced braces: {open_braces} opening vs {close_braces} closing"
-    )
+    assert (
+        open_braces == close_braces
+    ), f"Unbalanced braces: {open_braces} opening vs {close_braces} closing"
 
     # Check for common CSS property typos (underscore instead of hyphen)
     invalid_props = re.findall(r"^\s*[a-z]+_[a-z]+\s*:", css, re.MULTILINE)
-    assert not invalid_props, (
-        f"Invalid CSS property names with underscores: {invalid_props}"
-    )
+    assert (
+        not invalid_props
+    ), f"Invalid CSS property names with underscores: {invalid_props}"
