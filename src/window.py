@@ -9,7 +9,7 @@ from PySide6.QtWidgets import QMainWindow, QTabWidget, QVBoxLayout, QWidget
 from src import config
 from src.generator import GeneratorTab
 from src.image_reader import ImageReaderTab
-from src.reader import ReaderTab
+from src.reader_tab import ReaderTab
 
 
 class QRStudioWindow(QMainWindow):

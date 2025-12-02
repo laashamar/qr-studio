@@ -2,8 +2,8 @@
 
 [![Python](https://img.shields.io/badge/Python-3.12+-blue.svg)](https://www.python.org/downloads/)
 [![Qt](https://img.shields.io/badge/Qt-PySide6-green.svg)](https://doc.qt.io/qtforpython/)
-[![Tests](https://img.shields.io/badge/tests-111_passed-brightgreen.svg)](tests/)
-[![Coverage](https://img.shields.io/badge/coverage-93%25-brightgreen.svg)](tests/)
+[![Tests](https://img.shields.io/badge/tests-137_passed-brightgreen.svg)](tests/)
+[![Coverage](https://img.shields.io/badge/coverage-92%25-brightgreen.svg)](tests/)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE.md)
 
 > **A professional desktop application for QR code generation and scanning with real-time computer vision.**
@@ -39,7 +39,7 @@ QR Studio is a privacy-focused, feature-rich desktop application that eliminates
 - **Clean Architecture**: Separation of concerns with dedicated modules for UI, logic, and vision
 - **Thread-Safe**: Worker pattern with `QThreadPool` prevents UI freezing
 - **Memory Safe**: Comprehensive memory leak tests verify proper resource cleanup
-- **Well Tested**: 111 unit and integration tests with 93% code coverage
+- **Well Tested**: 137 unit and integration tests with 92% code coverage
 - **Type Hints**: Full type annotation for better IDE support and fewer bugs
 - **Documented**: Extensive inline documentation and architecture notes
 
@@ -184,10 +184,18 @@ qr-studio/
 │   ├── main.py              # Application entry point
 │   ├── window.py            # Main window and tab management
 │   ├── generator.py         # QR code generation UI
-│   ├── reader.py            # Real-time camera scanner UI
+│   ├── reader_tab.py        # Reader tab UI coordination
 │   ├── image_reader.py      # Static image scanner UI
 │   ├── workers.py           # Background worker threads
-│   ├── camera_backend.py    # Camera stream management
+│   ├── content_builder.py   # Content builders registry
+│   ├── camera/              # Camera subsystem (SRP-compliant)
+│   │   ├── detector.py      # Device enumeration worker
+│   │   ├── worker.py        # Frame capture and QR detection
+│   │   ├── diagnostics.py   # Error UI widget
+│   │   ├── stream.py        # CameraStream orchestration
+│   │   ├── reconnection.py  # Reconnector (retry policy)
+│   │   ├── watchdog.py      # Watchdog (stall detection)
+│   │   └── fps_monitor.py   # FPS monitoring/logging
 │   ├── vision.py            # Computer vision utilities
 │   ├── dialogs.py           # Input dialogs for complex content
 │   ├── core.py              # Base classes and utilities
@@ -197,7 +205,7 @@ qr-studio/
 │   ├── logging_service.py   # Structured logging
 │   └── reporting.py         # HTML test report generation
 ├── tests/
-│   ├── unit/                # Unit tests (93% coverage)
+│   ├── unit/                # Unit tests (92% coverage)
 │   ├── integration/         # Integration tests
 │   ├── conftest.py          # Pytest configuration
 │   └── README.md            # Testing documentation
@@ -235,7 +243,7 @@ All hardware-dependent code (cameras, file dialogs, clipboard) is fully mockable
 
 ## 📊 Test Coverage
 
-Current coverage: **93.54%** (exceeds 85% threshold)
+Current coverage: **91.61%** (exceeds 85% threshold)
 
 | Module | Coverage | Notes |
 |--------|----------|-------|
@@ -245,14 +253,21 @@ Current coverage: **93.54%** (exceeds 85% threshold)
 | `vision.py` | 100% | Computer vision utilities |
 | `window.py` | 100% | Main window |
 | `logging_service.py` | 100% | Logging infrastructure |
-| `generator.py` | 96% | QR generation UI |
-| `settings.py` | 97% | Settings persistence |
+| `content_builder.py` | 100% | Content builders registry |
+| `camera/detector.py` | 100% | Camera device enumeration |
+| `camera/worker.py` | 100% | Frame capture and QR detection |
+| `camera/diagnostics.py` | 100% | Error UI widget |
+| `camera/reconnection.py` | 100% | Camera reconnection |
+| `camera/watchdog.py` | 100% | Stall detection |
+| `camera/fps_monitor.py` | 100% | FPS monitoring |
 | `dialogs.py` | 99% | Input dialogs |
-| `image_reader.py` | 99% | Image scanning |
-| `workers.py` | 94% | Background workers |
-| `camera_backend.py` | 94% | Camera management |
-| `reader.py` | 87% | Camera scanning UI |
+| `generator.py` | 98% | QR generation UI |
+| `settings.py` | 97% | Settings persistence |
+| `image_reader.py` | 94% | Image scanning |
+| `camera/stream.py` | 88% | Camera stream orchestration |
+| `reader_tab.py` | 83% | Reader tab UI coordination |
 | `reporting.py` | 83% | Test reporting |
+| `workers.py` | 80% | Background workers |
 
 See [`tests/README.md`](tests/README.md) for detailed testing documentation.
 

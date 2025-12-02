@@ -15,7 +15,7 @@ from PySide6.QtCore import Signal
 from PySide6.QtGui import QImage
 
 from src import config
-from src.camera_backend import CameraStream
+from src.camera.stream import CameraStream  # UPDATED IMPORT
 from src.core import BaseWorkerSignals, SafeRunnable
 from src.logging_service import QRLogger
 
@@ -168,6 +168,7 @@ class CameraDiagnosticWorker(SafeRunnable):
 
         for i in range(max_index + 1):
             try:
+                # Use the CameraStream class for hardware probing
                 stream = CameraStream(i)
                 if stream.is_opened():
                     # Attempt to read a frame to confirm it's working

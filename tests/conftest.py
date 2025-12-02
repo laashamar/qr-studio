@@ -15,7 +15,12 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 # Force software rendering for headless environments without GPU
 os.environ.setdefault("LIBGL_ALWAYS_SOFTWARE", "1")
 
+import contextlib
+import gc
+import tracemalloc
+
 import pytest
+from PySide6.QtCore import QCoreApplication
 
 # --- Path Setup ---
 # Add the project root to sys.path so 'src' is importable
@@ -26,6 +31,71 @@ if str(PROJECT_ROOT) not in sys.path:
 
 
 # --- Fixtures ---
+
+
+@pytest.fixture(scope="session")
+def qapp_cls():
+    """
+    Lazily import QApplication so PySide6 is only imported when tests actually need it.
+    This prevents import-time failures on runners missing system libs.
+    """
+    from PySide6.QtWidgets import QApplication
+
+    return QApplication
+
+
+@pytest.fixture(scope="session")
+def qapp(qapp_cls):
+    """
+    Create or reuse the global QApplication instance.
+    This fixture creates QApplication lazily to avoid premature Qt initialization.
+    """
+    app = qapp_cls.instance() or qapp_cls([])
+    yield app
+
+
+@contextlib.contextmanager
+def _events_and_gc():
+    # Ensure Qt deletes are processed before GC
+    QCoreApplication.processEvents()
+    gc.collect()
+    yield
+    QCoreApplication.processEvents()
+    gc.collect()
+
+
+@pytest.fixture(scope="function")
+def memory_tracker():
+    """
+    Per-test isolated memory tracker with checkpoint support.
+
+    Usage:
+      - tracker.diff() -> bytes since baseline
+      - tracker.checkpoint() -> resets baseline to current snapshot
+    """
+    tracemalloc.start()
+    with _events_and_gc():
+        baseline = tracemalloc.take_snapshot()
+
+    class Tracker:
+        _baseline = baseline
+
+        def diff(self) -> int:
+            with _events_and_gc():
+                current = tracemalloc.take_snapshot()
+            stats = current.compare_to(self._baseline, "lineno")
+            return sum(s.size_diff for s in stats)
+
+        def checkpoint(self) -> None:
+            with _events_and_gc():
+                self._baseline = tracemalloc.take_snapshot()
+
+    tracker = Tracker()
+    yield tracker
+    # Ensure full reset per test
+    tracemalloc.stop()
+    with _events_and_gc():
+        pass
 
 
 @pytest.fixture(autouse=True, scope="session")
@@ -51,27 +121,6 @@ def mock_app_dirs(tmp_path_factory):
     # No restore needed for LOG_DIR because the process is about to exit,
     # and we need the reporting hook (which runs after this) to still see
     # the temp_log_dir to find the correct (clean) log file.
-
-
-@pytest.fixture(scope="session")
-def qapp_cls():
-    """
-    Lazily import QApplication so PySide6 is only imported when tests actually need it.
-    This prevents import-time failures on runners missing system libs.
-    """
-    from PySide6.QtWidgets import QApplication
-
-    return QApplication
-
-
-@pytest.fixture(scope="session")
-def qapp(qapp_cls):
-    """
-    Create or reuse the global QApplication instance.
-    This fixture creates QApplication lazily to avoid premature Qt initialization.
-    """
-    app = qapp_cls.instance() or qapp_cls([])
-    yield app
 
 
 @pytest.fixture(autouse=True)

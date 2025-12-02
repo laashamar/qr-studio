@@ -93,7 +93,7 @@ def test_schedule_preview_refresh_wifi(generator):
 
     # Mock helpers to ensure it returns a string and doesn't fail
     with patch(
-        "src.generator.helpers.make_wifi_data",
+        "src.content_builder.helpers.make_wifi_data",
         return_value="WIFI:S:MyWifi;T:WPA;P:123;;",
     ):
         with patch("src.generator.QRGeneratorWorker") as MockWorker:
@@ -140,3 +140,87 @@ def test_save_qr(generator):
             generator.save_qr()
             MockWorker.assert_called_once()
             assert generator.btn_save.isEnabled() is False
+
+
+# --- Phase 4: Composition Method Tests ---
+
+
+# Anchor: generator-composition-input-area
+def test_create_input_area(generator):
+    """
+    Verify _create_input_area creates expected widgets.
+    """
+    # Input area is created during init_ui, so widgets should exist
+    assert generator.type_combo is not None
+    assert generator.content_stack is not None
+    assert generator.text_input is not None
+    assert generator.btn_edit is not None
+
+    # Verify type combo is populated
+    assert generator.type_combo.count() > 0
+    assert "Text / URL" in [
+        generator.type_combo.itemText(i) for i in range(generator.type_combo.count())
+    ]
+
+    # Verify content stack has 2 pages
+    assert generator.content_stack.count() == 2
+
+
+# Anchor: generator-composition-settings-panel
+def test_create_settings_panel(generator):
+    """
+    Verify _create_settings_panel creates expected widgets.
+    """
+    assert generator.error_combo is not None
+    assert generator.help_button is not None
+    assert generator.scale_spin is not None
+    assert generator.border_spin is not None
+
+    # Verify error combo is populated
+    assert generator.error_combo.count() > 0
+
+    # Verify spinbox ranges match config
+    from src import config
+
+    assert generator.scale_spin.minimum() == config.QR_SCALE_MIN
+    assert generator.scale_spin.maximum() == config.QR_SCALE_MAX
+    assert generator.scale_spin.value() == config.QR_SCALE_DEFAULT
+
+    assert generator.border_spin.minimum() == config.QR_BORDER_MIN
+    assert generator.border_spin.maximum() == config.QR_BORDER_MAX
+    assert generator.border_spin.value() == config.QR_BORDER_DEFAULT
+
+
+# Anchor: generator-composition-preview-area
+def test_create_preview_area(generator):
+    """
+    Verify _create_preview_area creates expected widgets.
+    """
+    assert generator.lbl_preview is not None
+    # Text is cleared by on_type_changed() during init, so check size instead
+    assert generator.lbl_preview.minimumSize().width() == 300
+    assert generator.lbl_preview.minimumSize().height() == 300
+    # Verify the label has appropriate styling
+    assert "background-color" in generator.lbl_preview.styleSheet()
+
+
+# Anchor: generator-composition-integration
+def test_composition_methods_integration(qtbot):
+    """
+    Verify composition methods work together in init_ui.
+    """
+    # Create a new generator to test fresh initialization
+    gen = GeneratorTab()
+    qtbot.addWidget(gen)
+
+    # Verify all components are present and functional
+    assert gen.type_combo is not None
+    assert gen.text_input is not None
+    assert gen.error_combo is not None
+    assert gen.scale_spin is not None
+    assert gen.lbl_preview is not None
+    assert gen.btn_save is not None
+
+    # Verify initial state
+    assert gen.btn_save.isEnabled() is False
+    assert gen.content_stack.currentIndex() == 0

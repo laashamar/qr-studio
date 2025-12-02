@@ -25,7 +25,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 try:
     from src import config, vision  # noqa: E402
-    from src.camera_backend import CameraStream
+    from src.camera.stream import CameraStream  # UPDATED IMPORT
 except ImportError as e:
     print(f"Critical Error: Could not import application modules. {e}")
     sys.exit(1)
@@ -162,7 +162,3 @@ def main():
         for idx, stream in active_streams.items():
             stream.stop()
         logger.info("Cleanup complete.")
-
-
-if __name__ == "__main__":
-    main()
