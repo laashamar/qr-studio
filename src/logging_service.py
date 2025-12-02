@@ -15,10 +15,25 @@ from logging.handlers import RotatingFileHandler
 from src import config
 
 
+class MaxLevelFilter(logging.Filter):
+    """
+    Filter that only allows log records with a level STRICTLY
+    LOWER than the specified maximum level (e.g., INFO when max_level is WARNING).
+    """
+
+    def __init__(self, max_level):
+        super().__init__()
+        self.max_level = max_level
+
+    def filter(self, record):
+        # Returnerer True for nivåer som er lavere enn det spesifiserte maksimumsnivået
+        return record.levelno < self.max_level
+
+
 class QRLogger:
     """
     Singleton logger class that handles thread-safe logging to both
-    console (stdout) and a rotating file in the user data directory.
+    console (stdout/stderr) and a rotating file in the user data directory.
     """
 
     _instance = None
@@ -52,18 +67,29 @@ class QRLogger:
             self._initialized = True
 
     def _setup_handlers(self):
-        """Configures the stream and file handlers."""
-        # 1. Console Handler (StreamHandler)
-        console_handler = logging.StreamHandler(sys.stdout)
-        console_handler.setLevel(logging.INFO)
+        """Configures the stream (stdout/stderr) and file handlers."""
+        # Standard formatter for console and file handlers
         console_formatter = logging.Formatter(
             "%(asctime)s | %(levelname)-8s | %(threadName)-15s | "
             "%(module)-15s | %(message)s"
         )
-        console_handler.setFormatter(console_formatter)
-        self.logger.addHandler(console_handler)
 
-        # 2. File Handler (RotatingFileHandler)
+        # 1. Console Handler (sys.stdout) - For INFO og DEBUG (nivå < WARNING)
+        # Bruker filter for å unngå duplisert logging av WARNING/ERROR/CRITICAL.
+        stdout_handler = logging.StreamHandler(sys.stdout)
+        stdout_handler.setLevel(logging.DEBUG)  # Aksepterer alt
+        # Filtrerer vekk WARNING+
+        stdout_handler.addFilter(MaxLevelFilter(logging.WARNING))
+        stdout_handler.setFormatter(console_formatter)
+        self.logger.addHandler(stdout_handler)
+
+        # 2. Error Handler (sys.stderr) - For WARNING og høyere (Umiddelbar utskrift)
+        stderr_handler = logging.StreamHandler(sys.stderr)
+        stderr_handler.setLevel(logging.WARNING)  # Aksepterer kun WARNING+
+        stderr_handler.setFormatter(console_formatter)
+        self.logger.addHandler(stderr_handler)
+
+        # 3. File Handler (RotatingFileHandler) - Uendret, fortsatt DEBUG
         try:
             log_dir = config.LOG_DIR
             log_dir.mkdir(parents=True, exist_ok=True)
@@ -77,15 +103,11 @@ class QRLogger:
                 delay=True,  # Delay creation until write
             )
             file_handler.setLevel(logging.DEBUG)
-            file_formatter = logging.Formatter(
-                "%(asctime)s | %(levelname)-8s | %(threadName)-15s | "
-                "%(module)-15s | %(message)s"
-            )
-            file_handler.setFormatter(file_formatter)
+            file_handler.setFormatter(console_formatter)  # Gjenbruk formatter
             self.logger.addHandler(file_handler)
 
         except Exception as e:
-            # Fallback to console if file logging fails
+            # Fallback til konsoll hvis fillogging feiler
             print(f"CRITICAL: Failed to setup file logging: {e}", file=sys.stderr)
 
     def _log_initialization_header(self):
