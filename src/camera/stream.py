@@ -17,7 +17,6 @@ from src.camera.reconnection import Reconnector
 from src.camera.watchdog import Watchdog
 from src.logging_service import QRLogger
 
-
 # Use one shared logger instance for all CameraStream objects to avoid
 # repeatedly creating logger state/handlers which can accumulate memory
 # in long-running loops or tests that create many streams.
@@ -32,7 +31,7 @@ class CameraStream:
     stream stalling detection (Watchdog), and performance logging (FpsMonitor).
     """
 
-    def __init__(self,
+    def __init__(
         self,
         src: int,
         width: int = config.CAMERA_DEFAULT_WIDTH,
@@ -200,7 +199,10 @@ class CameraStream:
             pass
 
         # Join the thread with timeout
-        if self.thread is not None and getattr(self.thread, "is_alive", lambda: False)():
+        if (
+            self.thread is not None
+            and getattr(self.thread, "is_alive", lambda: False)()
+        ):
             try:
                 self.thread.join(timeout=join_timeout)
             except Exception:
