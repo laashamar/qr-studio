@@ -17,6 +17,9 @@ from src.camera.reconnection import Reconnector
 from src.camera.watchdog import Watchdog
 from src.logging_service import QRLogger
 
+# Shared module-level logger to prevent per-instance handler allocation
+_MODULE_LOGGER = QRLogger()
+
 
 class CameraStream:
     """
@@ -35,7 +38,7 @@ class CameraStream:
         self.src = src
         self.width = width
         self.height = height
-        self.logger = QRLogger()
+        self.logger = _MODULE_LOGGER
 
         # --- Sub-Module Initialization ---
         self.reconnector = Reconnector(self.logger, self.src)
@@ -159,6 +162,8 @@ class CameraStream:
         with self.lock:
             if self.stream and self.stream.isOpened():
                 self.stream.release()
+            # Clear the stream reference to break circular references
+            self.stream = None
 
     def read(self) -> t.Tuple[bool, t.Optional[np.ndarray]]:
         """Returns the most recent frame thread-safely."""
@@ -199,14 +204,14 @@ class CameraStream:
         if self.thread and self.thread.is_alive():
             self.logger.warning(f"CameraStream {self.src} thread failed to join.")
 
-        # Clear all references to allow GC
-        self.thread = None
-        self.stream = None
-
-        # Clear frame buffer
+        # Clear frame buffer under lock
         with self.lock:
             self.frame = None
             self.grabbed = False
+
+        # Clear all references to allow GC
+        self.thread = None
+        self.stream = None
 
         # Break circular references in helper modules
         # These may hold references to logger/callbacks
@@ -214,6 +219,7 @@ class CameraStream:
         self.watchdog = None
         self.fps_monitor = None
         self.logger = None
+        self.lock = None
 
         # Force immediate garbage collection for memory leak tests
         gc.collect()
