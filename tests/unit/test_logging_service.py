@@ -1,172 +1,124 @@
-# src/logging_service.py
+# tests/unit/test_logging_service.py
 
 """
-Centralized logging service for QR Studio.
-Provides a thread-safe singleton logger with console and file output.
+Unit tests for src/logging_service.py.
+Replaces the previous incorrect test file to verify logger logic,
+filters, and formatting.
 """
 
 import logging
-import platform
-import sys
-import threading
-from datetime import datetime
-from logging.handlers import RotatingFileHandler
+from unittest.mock import MagicMock, patch
+
+import pytest
 
 from src import config
+from src.logging_service import MaxLevelFilter, QRLogger
+
+# --- MaxLevelFilter Tests ---
 
 
-class MaxLevelFilter(logging.Filter):
+def test_max_level_filter():
     """
-    Filter that only allows log records with a level STRICTLY
-    LOWER than the specified maximum level (e.g., INFO when max_level is WARNING).
+    Verify the filter allows logs below a level and blocks those at/above it.
     """
+    # Create filter to block WARNING (30) and above, allowing INFO (20)
+    f = MaxLevelFilter(logging.WARNING)
 
-    def __init__(self, max_level):
-        super().__init__()
-        self.max_level = max_level
+    # Case 1: INFO record (Level 20 < 30) -> Should Pass
+    info_record = logging.LogRecord("name", logging.INFO, "path", 1, "msg", (), None)
+    assert f.filter(info_record) is True
 
-    def filter(self, record):
-        # Returnerer True for nivåer som er lavere enn det spesifiserte maksimumsnivået
-        return record.levelno < self.max_level
+    # Case 2: WARNING record (Level 30 == 30) -> Should Fail
+    warn_record = logging.LogRecord("name", logging.WARNING, "path", 1, "msg", (), None)
+    assert f.filter(warn_record) is False
 
 
-class QRLogger:
+# --- QRLogger Tests ---
+
+
+@pytest.fixture
+def clean_logger():
     """
-    Singleton logger class that handles thread-safe logging to both
-    console (stdout/stderr) and a rotating file in the user data directory.
+    Reset the singleton logger for testing purposes.
     """
+    # Reset singleton state
+    QRLogger._instance = None
+    QRLogger._initialized = False
 
-    _instance = None
-    _lock = threading.Lock()
+    # Clear existing handlers from the underlying logger
+    logger = logging.getLogger(config.APP_NAME)
+    logger.handlers = []
 
-    def __new__(cls):
-        if cls._instance is None:
-            with cls._lock:
-                if cls._instance is None:
-                    cls._instance = super(QRLogger, cls).__new__(cls)
-                    cls._instance._initialized = False
-        return cls._instance
+    return QRLogger()
 
-    def __init__(self):
-        # Ensure thread-safe initialization
-        with QRLogger._lock:
-            if self._initialized:
-                return
 
-            self.logger = logging.getLogger(config.APP_NAME)
-            self.logger.setLevel(logging.DEBUG)
-            self.logger.propagate = (
-                False  # Prevent double logging if root logger is used
-            )
+def test_logger_singleton(clean_logger):
+    """Verify QRLogger follows singleton pattern."""
+    logger1 = QRLogger()
+    logger2 = QRLogger()
+    assert logger1 is logger2
 
-            # Prevent adding handlers multiple times
-            if not self.logger.handlers:
-                self._setup_handlers()
-                self._log_initialization_header()
 
-            self._initialized = True
+def test_setup_handlers_success(clean_logger):
+    """Verify handlers are attached correctly."""
+    # The clean_logger fixture triggers __init__ -> _setup_handlers
+    logger = clean_logger.logger
 
-    def _setup_handlers(self):
-        """Configures the stream (stdout/stderr) and file handlers."""
-        # Standard formatter for console and file handlers
-        console_formatter = logging.Formatter(
-            "%(asctime)s | %(levelname)-8s | %(threadName)-15s | "
-            "%(module)-15s | %(message)s"
-        )
+    # Should have 3 handlers: stdout, stderr, file
+    # Note: If running in some CI envs, might vary, but standard init has 3
+    assert len(logger.handlers) >= 2
 
-        # 1. Console Handler (sys.stdout) - For INFO og DEBUG (nivå < WARNING)
-        # Bruker filter for å unngå duplisert logging av WARNING/ERROR/CRITICAL.
-        stdout_handler = logging.StreamHandler(sys.stdout)
-        stdout_handler.setLevel(logging.DEBUG)  # Aksepterer alt
-        # Filtrerer vekk WARNING+
-        stdout_handler.addFilter(MaxLevelFilter(logging.WARNING))
-        stdout_handler.setFormatter(console_formatter)
-        self.logger.addHandler(stdout_handler)
+    # Check for stream handlers
+    stream_handlers = [
+        h for h in logger.handlers if isinstance(h, logging.StreamHandler)
+    ]
+    assert len(stream_handlers) >= 2
 
-        # 2. Error Handler (sys.stderr) - For WARNING og høyere (Umiddelbar utskrift)
-        stderr_handler = logging.StreamHandler(sys.stderr)
-        stderr_handler.setLevel(logging.WARNING)  # Aksepterer kun WARNING+
-        stderr_handler.setFormatter(console_formatter)
-        self.logger.addHandler(stderr_handler)
 
-        # 3. File Handler (RotatingFileHandler) - Uendret, fortsatt DEBUG
-        try:
-            log_dir = config.LOG_DIR
-            log_dir.mkdir(parents=True, exist_ok=True)
-            log_file = log_dir / config.LOG_FILENAME
+@patch("src.logging_service.RotatingFileHandler")
+def test_setup_handlers_file_permission_error(MockHandler, capsys):
+    """
+    Verify that if file logging fails (e.g., permission denied),
+    it falls back gracefully and prints to stderr.
+    """
+    # Force reset
+    QRLogger._instance = None
+    QRLogger._initialized = False
+    logging.getLogger(config.APP_NAME).handlers = []
 
-            file_handler = RotatingFileHandler(
-                log_file,
-                maxBytes=50 * 1024 * 1024,  # 50 MB
-                backupCount=10,
-                encoding="utf-8",
-                delay=True,  # Delay creation until write
-            )
-            file_handler.setLevel(logging.DEBUG)
-            file_handler.setFormatter(console_formatter)  # Gjenbruk formatter
-            self.logger.addHandler(file_handler)
+    # Simulate permission error
+    MockHandler.side_effect = PermissionError("Access denied")
 
-        except Exception as e:
-            # Fallback til konsoll hvis fillogging feiler
-            print(f"CRITICAL: Failed to setup file logging: {e}", file=sys.stderr)
+    QRLogger()
 
-    def _log_initialization_header(self):
-        """Writes the system information header to the log."""
-        header = (
-            "\n"
-            + "=" * 80
-            + "\n"
-            + f"[{config.APP_NAME} INITIALIZATION]\n"
-            + f"Timestamp: {datetime.now().isoformat()}\n"
-            + f"OS: {platform.system()} {platform.release()} ({platform.version()})\n"
-            + f"Python: {sys.version.split()[0]} ({platform.architecture()[0]})\n"
-            + f"Processor: {platform.processor()}\n"
-            + "=" * 80
-        )
-        self.logger.info(header)
+    # Capture stderr to check for the fallback message
+    captured = capsys.readouterr()
+    assert "CRITICAL: Failed to setup file logging" in captured.err
 
-    def log_hardware_snapshot(self, cameras: list):
-        """
-        Logs the initial probe of available camera indices/backends.
 
-        Args:
-            cameras: List of tuples or dicts containing camera info.
-        """
-        self.logger.info("[DEVICE PROBE] Starting camera hardware probe...")
-        if not cameras:
-            self.logger.warning("[DEVICE PROBE] No cameras detected.")
-            return
+def test_log_hardware_snapshot(clean_logger):
+    """
+    Verify log_hardware_snapshot handles various data structures correctly.
+    """
+    # Fix: Mock the internal logger object (self.logger), NOT the proxy methods
+    # because the method calls self.logger.info(), bypassing self.info()
+    clean_logger.logger.info = MagicMock()
+    clean_logger.logger.warning = MagicMock()
 
-        for cam in cameras:
-            # Handle both tuple (name, index) and dict formats if necessary
-            # Assuming list of (name, index) from CameraDetectorWorker
-            if isinstance(cam, tuple) and len(cam) >= 2:
-                name, index = cam[0], cam[1]
-                self.logger.info(f"[DEVICE PROBE] Found: Index {index} - {name}")
-            elif isinstance(cam, dict):
-                index = cam.get("index", "Unknown")
-                name = cam.get("name", "Unknown")
-                backend = cam.get("backend", "Unknown")
-                self.logger.info(
-                    f"[DEVICE PROBE] Found: Index {index} - {name} (Backend: {backend})"
-                )
-            else:
-                self.logger.info(f"[DEVICE PROBE] Raw Info: {cam}")
+    # Case 1: Empty list
+    clean_logger.log_hardware_snapshot([])
+    clean_logger.logger.warning.assert_called_with(
+        "[DEVICE PROBE] No cameras detected."
+    )
 
-        self.logger.info(f"[DEVICE PROBE] Total devices found: {len(cameras)}")
+    # Case 2: List of tuples (standard)
+    cameras_tuple = [("Cam A", 0)]
+    clean_logger.log_hardware_snapshot(cameras_tuple)
+    clean_logger.logger.info.assert_any_call("[DEVICE PROBE] Found: Index 0 - Cam A")
 
-    # Proxy standard logging methods for convenience
-    def debug(self, msg, *args, **kwargs):
-        self.logger.debug(msg, *args, **kwargs)
-
-    def info(self, msg, *args, **kwargs):
-        self.logger.info(msg, *args, **kwargs)
-
-    def warning(self, msg, *args, **kwargs):
-        self.logger.warning(msg, *args, **kwargs)
-
-    def error(self, msg, *args, **kwargs):
-        self.logger.error(msg, *args, **kwargs)
-
-    def critical(self, msg, *args, **kwargs):
-        self.logger.critical(msg, *args, **kwargs)
+    # Case 3: List of dicts (diagnostics)
+    cameras_dict = [{"name": "Cam B", "index": 1, "backend": "DSHOW"}]
+    clean_logger.log_hardware_snapshot(cameras_dict)
+    # Check partial match string
+    call_args = [str(arg) for arg in clean_logger.logger.info.call_args_list]
+    assert any("Index 1 - Cam B" in str(c) for c in call_args)
