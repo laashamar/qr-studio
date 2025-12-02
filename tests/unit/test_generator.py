@@ -53,21 +53,14 @@ def test_open_input_dialog(generator):
         mock_get_class.return_value = mock_dialog
 
         generator.type_combo.setCurrentText("Wi-Fi Network")
-        # open_input_dialog is called automatically on type change, but let's call it
-        # manually to be sure or reset
-        # Actually, setting text triggers it, so we might have double call if we call
-        # it again.
-        # Let's just verify raw_data is set from the auto-call if we mock it correctly
-        # before setting text.
-
-        # But wait, we need to mock BEFORE setting text.
-        # And we need to ensure the dialog class is returned.
 
         assert generator.raw_data == {
             "ssid": "Test",
             "password": "pass",
             "encryption": "WPA",
         }
+        # Verify summary display updated
+        assert "Ssid: Test" in generator.summary_display.toPlainText()
 
 
 # Anchor: generator-schedule-preview-text
@@ -75,10 +68,12 @@ def test_schedule_preview_refresh_text(generator):
     generator.text_input.setPlainText("Test Content")
 
     with patch("src.generator.QRGeneratorWorker") as MockWorker:
-        generator.schedule_preview_refresh()
-        MockWorker.assert_called_once()
-        args = MockWorker.call_args[0]
-        assert args[0] == "Test Content"
+        with patch.object(generator.threadpool, "start") as mock_start:
+            generator.schedule_preview_refresh()
+            MockWorker.assert_called_once()
+            mock_start.assert_called_once()
+            args = MockWorker.call_args[0]
+            assert args[0] == "Test Content"
 
 
 # Anchor: generator-schedule-preview-wifi
@@ -97,10 +92,10 @@ def test_schedule_preview_refresh_wifi(generator):
         return_value="WIFI:S:MyWifi;T:WPA;P:123;;",
     ):
         with patch("src.generator.QRGeneratorWorker") as MockWorker:
-            generator.schedule_preview_refresh()
-            MockWorker.assert_called_once()
-            # Verify content generation logic (helpers.make_wifi_data)
-            # We assume it works if worker is called with *something*
+            with patch.object(generator.threadpool, "start") as mock_start:
+                generator.schedule_preview_refresh()
+                MockWorker.assert_called_once()
+                mock_start.assert_called_once()
 
 
 # Anchor: generator-handle-generation-result
@@ -132,14 +127,29 @@ def test_open_help_file(generator):
 def test_save_qr(generator):
     generator.current_qr = MagicMock()
 
-    with patch(
-        "PySide6.QtWidgets.QFileDialog.getSaveFileName",
-        return_value=("test.svg", "SVG"),
+    with (
+        patch(
+            "PySide6.QtWidgets.QFileDialog.getSaveFileName",
+            return_value=("test.svg", "SVG"),
+        ),
+        patch("PySide6.QtWidgets.QMessageBox.information") as mock_msg_box,
     ):
         with patch("src.generator.QRSaverWorker") as MockWorker:
-            generator.save_qr()
-            MockWorker.assert_called_once()
-            assert generator.btn_save.isEnabled() is False
+            with patch.object(generator.threadpool, "start") as mock_start:
+                generator.save_qr()
+                MockWorker.assert_called_once()
+                mock_start.assert_called_once()
+                assert generator.btn_save.isEnabled() is False
+
+        # Test reset after save success
+        generator.handle_save_success("test.svg")
+        mock_msg_box.assert_called_once()
+        assert generator.current_qr is None
+        assert generator.text_input.toPlainText() == ""
+        assert generator.summary_display.toPlainText() == ""
+        assert generator.btn_save.isEnabled() is False
+        # Verify type combo is reset to Text / URL (index 0)
+        assert generator.type_combo.currentIndex() == 0
 
 
 # --- Phase 4: Composition Method Tests ---
@@ -153,8 +163,10 @@ def test_create_input_area(generator):
     # Input area is created during init_ui, so widgets should exist
     assert generator.type_combo is not None
     assert generator.content_stack is not None
+    assert generator.type_combo is not None
+    assert generator.content_stack is not None
     assert generator.text_input is not None
-    assert generator.btn_edit is not None
+    assert generator.summary_display is not None
 
     # Verify type combo is populated
     assert generator.type_combo.count() > 0
@@ -224,3 +236,21 @@ def test_composition_methods_integration(qtbot):
     # Verify initial state
     assert gen.btn_save.isEnabled() is False
     assert gen.content_stack.currentIndex() == 0
+
+
+def test_summary_display_click(generator):
+    """Test that clicking summary display opens dialog."""
+    from PySide6.QtCore import QEvent, QPoint, Qt
+    from PySide6.QtGui import QMouseEvent
+
+    with patch.object(generator, "open_input_dialog") as mock_open:
+        # Simulate click
+        event = QMouseEvent(
+            QEvent.Type.MouseButtonRelease,
+            QPoint(10, 10),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.NoModifier,
+        )
+        generator.eventFilter(generator.summary_display, event)
+        mock_open.assert_called_once()

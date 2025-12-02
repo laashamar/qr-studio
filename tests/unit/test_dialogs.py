@@ -41,6 +41,16 @@ def test_wifi_dialog(qtbot):
     assert data["encryption"] == "WPA"
 
 
+def test_wifi_dialog_initial_data(qtbot):
+    initial = {"ssid": "Home", "password": "pass", "encryption": "WPA"}
+    dialog = WifiDialog(initial_data=initial)
+    qtbot.addWidget(dialog)
+
+    assert dialog.ssid_input.text() == "Home"
+    assert dialog.password_input.text() == "pass"
+    assert dialog.encryption_combo.currentText() == "WPA/WPA2"
+
+
 def test_wifi_dialog_security_warning(qtbot):
     dialog = WifiDialog()
     qtbot.addWidget(dialog)
@@ -69,6 +79,20 @@ def test_vcard_dialog(qtbot):
     assert data["phone"] == "+12025550123"
 
 
+def test_vcard_dialog_initial_data(qtbot):
+    initial = {
+        "name": "Jane Doe",
+        "email": "jane@example.com",
+        "phone": "+12025550123",
+    }
+    dialog = VCardDialog(initial_data=initial)
+    qtbot.addWidget(dialog)
+
+    assert dialog.name_input.text() == "Jane Doe"
+    assert dialog.email_input.text() == "jane@example.com"
+    assert dialog.phone_input.text() == "+12025550123"
+
+
 def test_email_dialog(qtbot):
     dialog = EmailDialog()
     qtbot.addWidget(dialog)
@@ -81,6 +105,16 @@ def test_email_dialog(qtbot):
     assert data["email"] == "test@example.com"
     assert data["subject"] == "Hello"
     assert data["body"] == "World"
+
+
+def test_email_dialog_initial_data(qtbot):
+    initial = {"email": "foo@bar.com", "subject": "Hi", "body": "There"}
+    dialog = EmailDialog(initial_data=initial)
+    qtbot.addWidget(dialog)
+
+    assert dialog.email_input.text() == "foo@bar.com"
+    assert dialog.subject_input.text() == "Hi"
+    assert dialog.body_input.toPlainText() == "There"
 
 
 def test_phone_dialog(qtbot):
@@ -115,6 +149,19 @@ def test_phone_dialog(qtbot):
         assert data["phone"] == "+12025550123"
 
 
+def test_phone_dialog_initial_data(qtbot):
+    with patch("src.dialogs.SettingsManager") as MockSettings:
+        mock_instance = MockSettings.return_value
+        mock_instance.get_country_codes.return_value = config.COUNTRY_CODES
+        mock_instance.get_default_country.return_value = config.COUNTRY_CODES[0]
+
+        initial = {"phone": "+12025550123"}
+        dialog = PhoneDialog(initial_data=initial)
+        qtbot.addWidget(dialog)
+
+        assert dialog.number_input.text() == "+12025550123"
+
+
 def test_sms_dialog(qtbot):
     # SMSDialog also uses SettingsManager, so we should ideally mock it here too
     # for safety,
@@ -133,6 +180,19 @@ def test_sms_dialog(qtbot):
         data = dialog.get_data()
         assert data["phone"] == "+12025550123"
         assert data["message"] == "Hello SMS"
+
+
+def test_sms_dialog_initial_data(qtbot):
+    with patch("src.dialogs.SettingsManager") as MockSettings:
+        mock_instance = MockSettings.return_value
+        mock_instance.get_country_codes.return_value = config.COUNTRY_CODES
+
+        initial = {"phone": "+12025550123", "message": "Hey"}
+        dialog = SMSDialog(initial_data=initial)
+        qtbot.addWidget(dialog)
+
+        assert dialog.phone_input.text() == "+12025550123"
+        assert dialog.message_input.toPlainText() == "Hey"
 
 
 def test_base_dialog_accept(qtbot):

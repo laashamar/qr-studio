@@ -9,7 +9,7 @@ Delegates logic to background workers and retrieves constants from config.
 from typing import Any, Dict, Optional
 
 import segno
-from PySide6.QtCore import Qt, QThreadPool, QUrl, Slot
+from PySide6.QtCore import QEvent, Qt, QThreadPool, QUrl, Slot
 from PySide6.QtGui import QDesktopServices, QImage, QPixmap
 from PySide6.QtWidgets import (
     QComboBox,
@@ -104,10 +104,14 @@ class GeneratorTab(QWidget):
         self.text_input.textChanged.connect(self.on_text_changed)
         self.content_stack.addWidget(self.text_input)
 
-        # Page 1: Edit Button (for complex types)
-        self.btn_edit = QPushButton("Edit Details...")
-        self.btn_edit.clicked.connect(self.open_input_dialog)
-        self.content_stack.addWidget(self.btn_edit)
+        # Page 1: Summary Display (for complex types)
+        self.summary_display = QPlainTextEdit()
+        self.summary_display.setReadOnly(True)
+        self.summary_display.setPlaceholderText("Click to configure details...")
+        self.summary_display.setMaximumHeight(80)
+        # Install event filter to handle clicks
+        self.summary_display.installEventFilter(self)
+        self.content_stack.addWidget(self.summary_display)
 
         input_form.addRow("Input:", self.content_stack)
 
@@ -194,6 +198,16 @@ class GeneratorTab(QWidget):
 
         return preview_panel
 
+    def eventFilter(self, source, event):
+        """Handle click events on the summary display."""
+        if (
+            source == self.summary_display
+            and event.type() == QEvent.Type.MouseButtonRelease
+        ):
+            self.open_input_dialog()
+            return True
+        return super().eventFilter(source, event)
+
     @Slot()
     def on_type_changed(self):
         """Handle QR type change."""
@@ -205,7 +219,11 @@ class GeneratorTab(QWidget):
         self.lbl_preview.setText("Enter content to generate QR")
         self.lbl_preview.setPixmap(QPixmap())
         self.btn_save.setEnabled(False)
+        self.lbl_preview.setText("Enter content to generate QR")
+        self.lbl_preview.setPixmap(QPixmap())
+        self.btn_save.setEnabled(False)
         self.text_input.clear()
+        self.summary_display.clear()
 
         # Toggle visibility via Stack
         if qr_type_key == config.QR_TYPE_TEXT:
@@ -230,10 +248,25 @@ class GeneratorTab(QWidget):
         if not dialog_class:
             return
 
-        dialog = dialog_class(parent=self)
+        dialog = dialog_class(parent=self, initial_data=self.raw_data)
         if dialog.exec():
             self.raw_data = dialog.get_data()
+            self._update_summary_display()
             self.schedule_preview_refresh()
+
+    def _update_summary_display(self):
+        """Update the summary display with formatted data."""
+        if not self.raw_data:
+            self.summary_display.clear()
+            return
+
+        summary = []
+        for key, value in self.raw_data.items():
+            # Format key nicely (e.g. "email" -> "Email")
+            formatted_key = key.replace("_", " ").title()
+            summary.append(f"{formatted_key}: {value}")
+
+        self.summary_display.setPlainText("\n".join(summary))
 
     @Slot()
     def schedule_preview_refresh(self):
@@ -335,6 +368,18 @@ class GeneratorTab(QWidget):
     def handle_save_success(self, file_path):
         """Notifies the user that the file was saved successfully."""
         QMessageBox.information(self, "Success", f"Saved to {file_path}")
+        self.reset_fields()
+
+    def reset_fields(self):
+        """Reset all input fields and state."""
+        self.current_qr = None
+        self.raw_data = None
+        self.text_input.clear()
+        self.summary_display.clear()
+        self.lbl_preview.setText("Enter content to generate QR")
+        self.lbl_preview.setPixmap(QPixmap())
+        self.btn_save.setEnabled(False)
+        self.type_combo.setCurrentIndex(0)
 
     @Slot()
     def open_help_file(self):
