@@ -28,7 +28,8 @@ def test_initial_state(qtbot):
     assert widget.current_qr is None
     assert widget.type_combo.currentText() == "Text / URL"
     assert widget.text_input.isVisible() is True
-    assert widget.btn_edit.isVisible() is False
+    assert widget.text_input.isVisible() is True
+    assert widget.summary_display.isVisible() is False
 
 
 def test_input_triggers_preview_refresh(qtbot):
@@ -96,7 +97,8 @@ def test_type_change_updates_ui(qtbot):
         widget.type_combo.setCurrentIndex(index)
 
         assert widget.content_stack.currentIndex() == 1
-        assert widget.btn_edit.isVisible() is True
+        assert widget.content_stack.currentIndex() == 1
+        assert widget.summary_display.isVisible() is True
         # Ensure dialog was triggered
         mock_dialog.assert_called_once()
 
@@ -133,5 +135,6 @@ def test_dialog_interaction(qtbot):
         assert widget.current_qr is not None
 
         # Click edit button (should trigger dialog again)
-        qtbot.mouseClick(widget.btn_edit, Qt.MouseButton.LeftButton)
+        # Click summary display (should trigger dialog again)
+        qtbot.mouseClick(widget.summary_display, Qt.MouseButton.LeftButton)
         assert mock_instance.exec.call_count == 2

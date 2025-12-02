@@ -154,7 +154,7 @@ def test_camera_stream_thread_cleanup(
         stream_refs.append(weakref.ref(stream))
 
         # Stop stream and ensure thread termination deterministically
-        stream.stop(aggressive=True)
+        stream.stop()
 
         # Wait until background thread is confirmed stopped
         assert wait_until(

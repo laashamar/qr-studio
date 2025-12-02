@@ -25,9 +25,15 @@ from src.utils import validators
 class BaseQRDialog(QDialog):
     """Base dialog for QR input."""
 
-    def __init__(self, parent=None, title="QR Input"):
+    def __init__(
+        self,
+        parent=None,
+        title="QR Input",
+        initial_data: Optional[Dict[str, Any]] = None,
+    ):
         super().__init__(parent)
         self.setWindowTitle(title)
+        self.initial_data = initial_data or {}
         self.setModal(True)
         self.layout = QVBoxLayout(self)
         self.form_layout = QFormLayout()
@@ -54,8 +60,8 @@ class BaseQRDialog(QDialog):
 
 
 class WifiDialog(BaseQRDialog):
-    def __init__(self, parent=None):
-        super().__init__(parent, "Wi-Fi Network")
+    def __init__(self, parent=None, initial_data: Optional[Dict[str, Any]] = None):
+        super().__init__(parent, "Wi-Fi Network", initial_data)
         self.ssid_input = QLineEdit()
         self.password_input = QLineEdit()
         self.password_input.setEchoMode(QLineEdit.Password)
@@ -66,6 +72,16 @@ class WifiDialog(BaseQRDialog):
         self.form_layout.addRow("SSID:", self.ssid_input)
         self.form_layout.addRow("Encryption:", self.encryption_combo)
         self.form_layout.addRow("Password:", self.password_input)
+
+        if self.initial_data:
+            self.ssid_input.setText(self.initial_data.get("ssid", ""))
+            self.password_input.setText(self.initial_data.get("password", ""))
+            # Reverse lookup for encryption combo
+            enc_val = self.initial_data.get("encryption", config.WIFI_ENC_WPA)
+            for label, val in config.WIFI_ENCRYPTION_OPTS.items():
+                if val == enc_val:
+                    self.encryption_combo.setCurrentText(label)
+                    break
 
     def check_security_risk(self, text):
         if text == "Not Encrypted":
@@ -97,8 +113,8 @@ class WifiDialog(BaseQRDialog):
 
 
 class VCardDialog(BaseQRDialog):
-    def __init__(self, parent=None):
-        super().__init__(parent, "vCard Contact")
+    def __init__(self, parent=None, initial_data: Optional[Dict[str, Any]] = None):
+        super().__init__(parent, "vCard Contact", initial_data)
         self.name_input = QLineEdit()
         self.email_input = QLineEdit()
         self.phone_input = QLineEdit()
@@ -107,6 +123,11 @@ class VCardDialog(BaseQRDialog):
         self.form_layout.addRow("Email:", self.email_input)
         self.form_layout.addRow("Phone:", self.phone_input)
 
+        if self.initial_data:
+            self.name_input.setText(self.initial_data.get("name", ""))
+            self.email_input.setText(self.initial_data.get("email", ""))
+            self.phone_input.setText(self.initial_data.get("phone", ""))
+
     def get_data(self) -> Dict[str, Any]:
         return validators.validate_vcard_fields(
             self.name_input.text(), self.email_input.text(), self.phone_input.text()
@@ -114,8 +135,8 @@ class VCardDialog(BaseQRDialog):
 
 
 class EmailDialog(BaseQRDialog):
-    def __init__(self, parent=None):
-        super().__init__(parent, "Send Email")
+    def __init__(self, parent=None, initial_data: Optional[Dict[str, Any]] = None):
+        super().__init__(parent, "Send Email", initial_data)
         self.email_input = QLineEdit()
         self.subject_input = QLineEdit()
         self.body_input = QTextEdit()
@@ -123,6 +144,11 @@ class EmailDialog(BaseQRDialog):
         self.form_layout.addRow("To:", self.email_input)
         self.form_layout.addRow("Subject:", self.subject_input)
         self.form_layout.addRow("Body:", self.body_input)
+
+        if self.initial_data:
+            self.email_input.setText(self.initial_data.get("email", ""))
+            self.subject_input.setText(self.initial_data.get("subject", ""))
+            self.body_input.setPlainText(self.initial_data.get("body", ""))
 
     def get_data(self) -> Dict[str, Any]:
         return validators.validate_email_payload(
@@ -133,8 +159,8 @@ class EmailDialog(BaseQRDialog):
 
 
 class PhoneDialog(BaseQRDialog):
-    def __init__(self, parent=None):
-        super().__init__(parent, "Phone Number")
+    def __init__(self, parent=None, initial_data: Optional[Dict[str, Any]] = None):
+        super().__init__(parent, "Phone Number", initial_data)
         self.region_combo = QComboBox()
         # Load from settings
         settings = SettingsManager()
@@ -148,6 +174,15 @@ class PhoneDialog(BaseQRDialog):
 
         self.form_layout.addRow("Region:", self.region_combo)
         self.form_layout.addRow("Number:", self.number_input)
+
+        if self.initial_data:
+            # We only have the full phone number in initial_data usually.
+            # Splitting region/number is hard without phonenumbers lib logic here.
+            # For now, just put the whole thing in number input and let user fix it?
+            # Or if we saved region separately? We currently don't save region
+            # separately in get_data.
+            # We'll just put the full number in number_input.
+            self.number_input.setText(self.initial_data.get("phone", ""))
 
     def get_data(self) -> Dict[str, Any]:
         # Extract region code from combo (e.g. "NO (+47)" -> "NO")
@@ -163,8 +198,8 @@ class PhoneDialog(BaseQRDialog):
 
 
 class SMSDialog(BaseQRDialog):
-    def __init__(self, parent=None):
-        super().__init__(parent, "Send SMS")
+    def __init__(self, parent=None, initial_data: Optional[Dict[str, Any]] = None):
+        super().__init__(parent, "Send SMS", initial_data)
         self.region_combo = QComboBox()
         # Load from settings
         settings = SettingsManager()
@@ -177,6 +212,10 @@ class SMSDialog(BaseQRDialog):
         self.form_layout.addRow("Region:", self.region_combo)
         self.form_layout.addRow("Phone:", self.phone_input)
         self.form_layout.addRow("Message:", self.message_input)
+
+        if self.initial_data:
+            self.phone_input.setText(self.initial_data.get("phone", ""))
+            self.message_input.setPlainText(self.initial_data.get("message", ""))
 
     def get_data(self) -> Dict[str, Any]:
         region_text = self.region_combo.currentText()
