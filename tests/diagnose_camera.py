@@ -162,3 +162,7 @@ def main():
         for idx, stream in active_streams.items():
             stream.stop()
         logger.info("Cleanup complete.")
+
+
+if __name__ == "__main__":
+    main()
