@@ -26,9 +26,9 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from segno import helpers
 
 from src import config, dialogs, styles
+from src.content_builder import CONTENT_BUILDERS
 from src.workers import QRGeneratorWorker, QRSaverWorker
 
 
@@ -54,7 +54,37 @@ class GeneratorTab(QWidget):
         config_layout = QVBoxLayout(config_panel)
         config_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
 
-        # Input Group
+        # Add UI components via composition methods
+        input_group = self._create_input_area()
+        config_layout.addWidget(input_group)
+
+        settings_group = self._create_settings_panel()
+        config_layout.addWidget(settings_group)
+
+        self.btn_save = QPushButton("Save QR Code")
+        self.btn_save.clicked.connect(self.save_qr)
+        self.btn_save.setEnabled(False)  # Disabled until content exists
+        config_layout.addWidget(self.btn_save)
+
+        config_layout.addStretch()
+
+        # --- Right Column: Preview ---
+        preview_panel = self._create_preview_area()
+
+        # Add panels to main layout
+        main_layout.addWidget(config_panel, stretch=1)
+        main_layout.addWidget(preview_panel, stretch=2)
+
+        # Initialize state
+        self.on_type_changed()
+
+    def _create_input_area(self) -> QGroupBox:
+        """
+        Create the input area with QR type selector and dynamic content stack.
+
+        Returns:
+            QGroupBox containing type selector and input widgets.
+        """
         input_group = QGroupBox("Content")
         input_form = QFormLayout(input_group)
 
@@ -70,9 +100,7 @@ class GeneratorTab(QWidget):
         # Page 0: Text Input
         self.text_input = QPlainTextEdit()
         self.text_input.setPlaceholderText("Enter URL or text...")
-        self.text_input.setMaximumHeight(
-            80
-        )  # Begrenser høyden for et ryddigere utseende
+        self.text_input.setMaximumHeight(80)
         self.text_input.textChanged.connect(self.on_text_changed)
         self.content_stack.addWidget(self.text_input)
 
@@ -83,15 +111,20 @@ class GeneratorTab(QWidget):
 
         input_form.addRow("Input:", self.content_stack)
 
-        config_layout.addWidget(input_group)
+        return input_group
 
-        # Settings Group
+    def _create_settings_panel(self) -> QGroupBox:
+        """
+        Create the settings panel with error correction, scale, and border controls.
+
+        Returns:
+            QGroupBox containing all QR generation settings widgets.
+        """
         settings_group = QGroupBox("Settings")
         settings_form = QFormLayout(settings_group)
 
         # Error Correction Level
         self.error_combo = QComboBox()
-        # Load items from config keys
         self.error_combo.addItems(list(config.QR_ERROR_LEVELS.keys()))
         self.error_combo.setCurrentIndex(config.DEFAULT_ERROR_LEVEL_INDEX)
         self.error_combo.currentIndexChanged.connect(self.schedule_preview_refresh)
@@ -138,20 +171,18 @@ class GeneratorTab(QWidget):
         self.border_spin.valueChanged.connect(self.schedule_preview_refresh)
         settings_form.addRow("Border:", self.border_spin)
 
-        config_layout.addWidget(settings_group)
+        return settings_group
 
-        # Actions
-        self.btn_save = QPushButton("Save QR Code")
-        self.btn_save.clicked.connect(self.save_qr)
-        self.btn_save.setEnabled(False)  # Disabled until content exists
-        config_layout.addWidget(self.btn_save)
+    def _create_preview_area(self) -> QGroupBox:
+        """
+        Create the preview area with QR code display label.
 
-        # Add stretch to push everything up
-        config_layout.addStretch()
-
-        # --- Right Column: Preview ---
+        Returns:
+            QGroupBox containing the preview label.
+        """
         preview_panel = QGroupBox("Preview")
         preview_layout = QVBoxLayout(preview_panel)
+
         self.lbl_preview = QLabel("Enter text to generate QR")
         self.lbl_preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.lbl_preview.setStyleSheet(
@@ -161,12 +192,7 @@ class GeneratorTab(QWidget):
         self.lbl_preview.setMinimumSize(300, 300)
         preview_layout.addWidget(self.lbl_preview)
 
-        # Add panels to main layout
-        main_layout.addWidget(config_panel, stretch=1)
-        main_layout.addWidget(preview_panel, stretch=2)
-
-        # Initialize state
-        self.on_type_changed()
+        return preview_panel
 
     @Slot()
     def on_type_changed(self):
@@ -221,38 +247,9 @@ class GeneratorTab(QWidget):
             if text:
                 content = text
         elif self.raw_data:
-            if qr_type_key == config.QR_TYPE_WIFI:
-                content = helpers.make_wifi_data(
-                    ssid=self.raw_data["ssid"],
-                    password=self.raw_data["password"],
-                    security=(
-                        self.raw_data["encryption"]
-                        if self.raw_data["encryption"] != "nopass"
-                        else None
-                    ),
-                )
-            elif qr_type_key == config.QR_TYPE_VCARD:
-                content = helpers.make_vcard_data(
-                    name=self.raw_data["name"],
-                    displayname=self.raw_data["name"],
-                    email=self.raw_data.get("email"),
-                    phone=self.raw_data.get("phone"),
-                )
-            elif qr_type_key == config.QR_TYPE_EMAIL:
-                try:
-                    content = helpers.make_make_email_data(
-                        to=self.raw_data["email"],
-                        subject=self.raw_data["subject"],
-                        body=self.raw_data["body"],
-                    )
-                except AttributeError:
-                    content = f"mailto:{self.raw_data['email']}"
-            elif qr_type_key == config.QR_TYPE_PHONE:
-                content = f"tel:{self.raw_data['phone']}"
-            elif qr_type_key == config.QR_TYPE_SMS:
-                content = (
-                    f"sms:{self.raw_data['phone']}?body={self.raw_data['message']}"
-                )
+            builder = CONTENT_BUILDERS.get(qr_type_key)
+            if builder:
+                content = builder.build(self.raw_data)
 
         if not content:
             self.lbl_preview.setText("Enter content to generate QR")

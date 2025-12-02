@@ -5,7 +5,7 @@ from PySide6.QtWidgets import QTabWidget
 
 from src.generator import GeneratorTab
 from src.image_reader import ImageReaderTab
-from src.reader import ReaderTab
+from src.reader_tab import ReaderTab
 from src.window import QRStudioWindow
 
 

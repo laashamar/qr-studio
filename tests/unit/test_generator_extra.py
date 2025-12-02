@@ -36,7 +36,7 @@ def test_schedule_preview_refresh_email_fallback(gen_widget):
 
     # Force helpers to raise AttributeError so fallback path is used
     with patch(
-        "src.generator.helpers.make_make_email_data", side_effect=AttributeError()
+        "src.content_builder.helpers.make_make_email_data", side_effect=AttributeError()
     ):
         with patch("src.generator.QRGeneratorWorker") as MockWorker:
             gen_widget.schedule_preview_refresh()
@@ -50,7 +50,9 @@ def test_schedule_preview_refresh_vcard_triggers_worker(gen_widget):
         gen_widget.type_combo.setCurrentText("vCard (Contact)")
     gen_widget.raw_data = {"name": "Ada", "email": "a@b.com", "phone": "123"}
 
-    with patch("src.generator.helpers.make_vcard_data", return_value="VCARD:DUMMY"):
+    with patch(
+        "src.content_builder.helpers.make_vcard_data", return_value="VCARD:DUMMY"
+    ):
         with patch("src.generator.QRGeneratorWorker") as MockWorker:
             gen_widget.schedule_preview_refresh()
             MockWorker.assert_called_once()

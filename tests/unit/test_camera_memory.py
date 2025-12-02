@@ -1,7 +1,7 @@
 # tests/unit/test_camera_memory.py
 from unittest.mock import MagicMock, patch
 
-from src.camera_backend import CameraStream
+from src.camera.stream import CameraStream  # UPDATED IMPORT
 
 
 def test_camera_stream_cleanup_clears_frame():
