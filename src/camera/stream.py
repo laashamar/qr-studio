@@ -4,6 +4,7 @@ Threaded Camera Stream for non-blocking video I/O.
 Orchestrates reconnection, watchdog, and FPS monitoring logic.
 """
 
+import gc
 import sys
 import threading
 import typing as t
@@ -16,6 +17,9 @@ from src.camera.fps_monitor import FpsMonitor
 from src.camera.reconnection import Reconnector
 from src.camera.watchdog import Watchdog
 from src.logging_service import QRLogger
+
+# Module-level shared logger to avoid per-instance handler allocation
+_module_logger = QRLogger()
 
 
 class CameraStream:
@@ -35,7 +39,7 @@ class CameraStream:
         self.src = src
         self.width = width
         self.height = height
-        self.logger = QRLogger()
+        self.logger = _module_logger
 
         # --- Sub-Module Initialization ---
         self.reconnector = Reconnector(self.logger, self.src)
@@ -159,6 +163,7 @@ class CameraStream:
         with self.lock:
             if self.stream and self.stream.isOpened():
                 self.stream.release()
+            self.stream = None
 
     def read(self) -> t.Tuple[bool, t.Optional[np.ndarray]]:
         """Returns the most recent frame thread-safely."""
@@ -178,8 +183,6 @@ class CameraStream:
                 clear all remaining instance attributes to accelerate memory
                 release in tight test loops. Use only in tests or shutdown.
         """
-        import gc
-
         self.logger.debug(f"Stopping CameraStream {self.src} thread...")
         # Signal thread to stop
         self.stopped = True
@@ -192,28 +195,26 @@ class CameraStream:
             # OpenCV error during release - stream may already be released
             pass
 
-        # Join the thread with timeout
+        # Join the thread defensively with timeout
         if self.thread is not None and self.thread.is_alive():
             self.thread.join(timeout=join_timeout)
 
         if self.thread and self.thread.is_alive():
             self.logger.warning(f"CameraStream {self.src} thread failed to join.")
 
-        # Clear all references to allow GC
-        self.thread = None
-        self.stream = None
-
-        # Clear frame buffer
+        # Clear frame buffer under lock
         with self.lock:
             self.frame = None
             self.grabbed = False
 
-        # Break circular references in helper modules
-        # These may hold references to logger/callbacks
+        # Clear all references to allow GC
+        self.stream = None
+        self.thread = None
         self.reconnector = None
         self.watchdog = None
         self.fps_monitor = None
         self.logger = None
+        self.lock = None
 
         # Force immediate garbage collection for memory leak tests
         gc.collect()
