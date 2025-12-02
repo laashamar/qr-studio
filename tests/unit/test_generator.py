@@ -248,6 +248,7 @@ def test_summary_display_click(generator):
         event = QMouseEvent(
             QEvent.Type.MouseButtonRelease,
             QPoint(10, 10),
+            QPoint(10, 10),  # globalPos
             Qt.MouseButton.LeftButton,
             Qt.MouseButton.LeftButton,
             Qt.KeyboardModifier.NoModifier,
