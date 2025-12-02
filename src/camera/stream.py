@@ -4,7 +4,6 @@ Threaded Camera Stream for non-blocking video I/O.
 Orchestrates reconnection, watchdog, and FPS monitoring logic.
 """
 
-import gc
 import sys
 import threading
 import typing as t
@@ -17,9 +16,6 @@ from src.camera.fps_monitor import FpsMonitor
 from src.camera.reconnection import Reconnector
 from src.camera.watchdog import Watchdog
 from src.logging_service import QRLogger
-
-# Module-level shared logger to avoid per-instance handler allocation
-_module_logger = QRLogger()
 
 
 # Use one shared logger instance for all CameraStream objects to avoid
