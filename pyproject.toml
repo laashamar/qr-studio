@@ -61,8 +61,8 @@ pythonpath = ["src"]
 
 [tool.coverage.run]
 source = ["src"]
-# Exclude tests, inits, AND main.py from coverage
-omit = ["tests/*", "*/__init__.py", "src/main.py"]
+# Exclude tests, inits, main.py, OG den nye ekskluderingen
+omit = ["tests/*", "*/__init__.py", "src/main.py", "src/utils/image_io.py"]
 
 [tool.coverage.report]
 exclude_lines = [

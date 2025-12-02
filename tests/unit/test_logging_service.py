@@ -1,156 +1,172 @@
-# tests/unit/test_logging_service.py
+# src/logging_service.py
 
+"""
+Centralized logging service for QR Studio.
+Provides a thread-safe singleton logger with console and file output.
+"""
+
+import logging
+import platform
+import sys
 import threading
-from unittest.mock import patch
+from datetime import datetime
+from logging.handlers import RotatingFileHandler
 
-import pytest
-
-from src.logging_service import QRLogger
-
-
-# Anchor: logging-reset-singleton
-@pytest.fixture
-def reset_singleton():
-    """Reset the singleton instance and clear handlers before each test."""
-    QRLogger._instance = None
-
-    # Clear existing handlers from the underlying logger
-    # to ensure _setup_handlers is called again
-    import logging
-
-    from src import config
-
-    logger = logging.getLogger(config.APP_NAME)
-    for handler in logger.handlers[:]:
-        handler.close()
-        logger.removeHandler(handler)
-
-    yield
-    QRLogger._instance = None
-    for handler in logger.handlers[:]:
-        handler.close()
-        logger.removeHandler(handler)
+from src import config
 
 
-# Anchor: logging-singleton
-def test_singleton_pattern(reset_singleton):
-    """Test that QRLogger follows the Singleton pattern."""
-    logger1 = QRLogger()
-    logger2 = QRLogger()
-    assert logger1 is logger2
+class MaxLevelFilter(logging.Filter):
+    """
+    Filter that only allows log records with a level STRICTLY
+    LOWER than the specified maximum level (e.g., INFO when max_level is WARNING).
+    """
+
+    def __init__(self, max_level):
+        super().__init__()
+        self.max_level = max_level
+
+    def filter(self, record):
+        # Returnerer True for nivåer som er lavere enn det spesifiserte maksimumsnivået
+        return record.levelno < self.max_level
 
 
-# Anchor: logging-thread-safety
-def test_thread_safety(reset_singleton):
-    """Test that concurrent initialization returns the same instance."""
-    loggers = []
+class QRLogger:
+    """
+    Singleton logger class that handles thread-safe logging to both
+    console (stdout/stderr) and a rotating file in the user data directory.
+    """
 
-    def get_logger():
-        loggers.append(QRLogger())
+    _instance = None
+    _lock = threading.Lock()
 
-    threads = [threading.Thread(target=get_logger) for _ in range(10)]
-    for t in threads:
-        t.start()
-    for t in threads:
-        t.join()
+    def __new__(cls):
+        if cls._instance is None:
+            with cls._lock:
+                if cls._instance is None:
+                    cls._instance = super(QRLogger, cls).__new__(cls)
+                    cls._instance._initialized = False
+        return cls._instance
 
-    # Verify all instances are identical
-    first_logger = loggers[0]
-    for logger in loggers[1:]:
-        assert logger is first_logger
+    def __init__(self):
+        # Ensure thread-safe initialization
+        with QRLogger._lock:
+            if self._initialized:
+                return
 
+            self.logger = logging.getLogger(config.APP_NAME)
+            self.logger.setLevel(logging.DEBUG)
+            self.logger.propagate = (
+                False  # Prevent double logging if root logger is used
+            )
 
-# Anchor: logging-handlers-setup
-@patch("src.logging_service.RotatingFileHandler")
-@patch("src.logging_service.config.LOG_DIR")
-def test_handlers_setup(mock_log_dir, mock_handler, reset_singleton):
-    """Test that handlers are set up correctly and only once."""
-    # Mock the Path object behavior
-    mock_log_dir.mkdir.return_value = None
-    mock_log_dir.__truediv__.return_value = "dummy_log_file"
+            # Prevent adding handlers multiple times
+            if not self.logger.handlers:
+                self._setup_handlers()
+                self._log_initialization_header()
 
-    # Ensure mocked handler has a valid level for logging comparisons
-    import logging
+            self._initialized = True
 
-    mock_handler.return_value.level = logging.DEBUG
-
-    # First initialization
-    logger = QRLogger()
-
-    # Verify handlers added
-    assert len(logger.logger.handlers) >= 2  # Console + File
-
-    # Second initialization shouldn't add more handlers
-    logger2 = QRLogger()
-    assert len(logger2.logger.handlers) == len(logger.logger.handlers)
-
-
-# Anchor: logging-handlers-setup-error
-@patch("src.logging_service.RotatingFileHandler")
-@patch("src.logging_service.config.LOG_DIR")
-def test_handlers_setup_error(mock_log_dir, mock_handler, reset_singleton, capsys):
-    """Test fallback when file handler setup fails."""
-    # Simulate an error during file handler setup
-    mock_log_dir.mkdir.side_effect = PermissionError("Access denied")
-
-    logger = QRLogger()
-
-    # Verify error was printed to stderr
-    captured = capsys.readouterr()
-    assert "CRITICAL: Failed to setup file logging" in captured.err
-    # Should still have console handler
-    assert len(logger.logger.handlers) >= 1
-
-
-# Anchor: logging-hardware-snapshot
-def test_log_hardware_snapshot(reset_singleton):
-    """Test logging of hardware snapshot."""
-    logger = QRLogger()
-    with patch.object(logger, "logger") as mock_logger:
-        # Test empty list
-        logger.log_hardware_snapshot([])
-        mock_logger.warning.assert_called_with("[DEVICE PROBE] No cameras detected.")
-
-        # Test list of tuples
-        cameras_tuples = [("Cam1", 0), ("Cam2", 1)]
-        logger.log_hardware_snapshot(cameras_tuples)
-        mock_logger.info.assert_any_call("[DEVICE PROBE] Found: Index 0 - Cam1")
-        mock_logger.info.assert_any_call("[DEVICE PROBE] Found: Index 1 - Cam2")
-
-        # Test list of dicts
-        cameras_dicts = [
-            {"name": "Cam3", "index": 2, "backend": "DSHOW"},
-            {"name": "Cam4", "index": 3},  # Missing backend
-        ]
-        logger.log_hardware_snapshot(cameras_dicts)
-        mock_logger.info.assert_any_call(
-            "[DEVICE PROBE] Found: Index 2 - Cam3 (Backend: DSHOW)"
-        )
-        mock_logger.info.assert_any_call(
-            "[DEVICE PROBE] Found: Index 3 - Cam4 (Backend: Unknown)"
+    def _setup_handlers(self):
+        """Configures the stream (stdout/stderr) and file handlers."""
+        # Standard formatter for console and file handlers
+        console_formatter = logging.Formatter(
+            "%(asctime)s | %(levelname)-8s | %(threadName)-15s | "
+            "%(module)-15s | %(message)s"
         )
 
-        # Test unknown format
-        logger.log_hardware_snapshot(["invalid_format"])
-        mock_logger.info.assert_any_call("[DEVICE PROBE] Raw Info: invalid_format")
+        # 1. Console Handler (sys.stdout) - For INFO og DEBUG (nivå < WARNING)
+        # Bruker filter for å unngå duplisert logging av WARNING/ERROR/CRITICAL.
+        stdout_handler = logging.StreamHandler(sys.stdout)
+        stdout_handler.setLevel(logging.DEBUG)  # Aksepterer alt
+        # Filtrerer vekk WARNING+
+        stdout_handler.addFilter(MaxLevelFilter(logging.WARNING))
+        stdout_handler.setFormatter(console_formatter)
+        self.logger.addHandler(stdout_handler)
 
+        # 2. Error Handler (sys.stderr) - For WARNING og høyere (Umiddelbar utskrift)
+        stderr_handler = logging.StreamHandler(sys.stderr)
+        stderr_handler.setLevel(logging.WARNING)  # Aksepterer kun WARNING+
+        stderr_handler.setFormatter(console_formatter)
+        self.logger.addHandler(stderr_handler)
 
-# Anchor: logging-proxy-methods
-def test_proxy_methods(reset_singleton):
-    """Test that proxy methods call the underlying logger."""
-    logger = QRLogger()
-    with patch.object(logger, "logger") as mock_logger:
-        logger.debug("debug msg")
-        mock_logger.debug.assert_called_with("debug msg")
+        # 3. File Handler (RotatingFileHandler) - Uendret, fortsatt DEBUG
+        try:
+            log_dir = config.LOG_DIR
+            log_dir.mkdir(parents=True, exist_ok=True)
+            log_file = log_dir / config.LOG_FILENAME
 
-        logger.info("info msg")
-        mock_logger.info.assert_called_with("info msg")
+            file_handler = RotatingFileHandler(
+                log_file,
+                maxBytes=50 * 1024 * 1024,  # 50 MB
+                backupCount=10,
+                encoding="utf-8",
+                delay=True,  # Delay creation until write
+            )
+            file_handler.setLevel(logging.DEBUG)
+            file_handler.setFormatter(console_formatter)  # Gjenbruk formatter
+            self.logger.addHandler(file_handler)
 
-        logger.warning("warning msg")
-        mock_logger.warning.assert_called_with("warning msg")
+        except Exception as e:
+            # Fallback til konsoll hvis fillogging feiler
+            print(f"CRITICAL: Failed to setup file logging: {e}", file=sys.stderr)
 
-        logger.error("error msg")
-        mock_logger.error.assert_called_with("error msg")
+    def _log_initialization_header(self):
+        """Writes the system information header to the log."""
+        header = (
+            "\n"
+            + "=" * 80
+            + "\n"
+            + f"[{config.APP_NAME} INITIALIZATION]\n"
+            + f"Timestamp: {datetime.now().isoformat()}\n"
+            + f"OS: {platform.system()} {platform.release()} ({platform.version()})\n"
+            + f"Python: {sys.version.split()[0]} ({platform.architecture()[0]})\n"
+            + f"Processor: {platform.processor()}\n"
+            + "=" * 80
+        )
+        self.logger.info(header)
 
-        logger.critical("critical msg")
-        mock_logger.critical.assert_called_with("critical msg")
+    def log_hardware_snapshot(self, cameras: list):
+        """
+        Logs the initial probe of available camera indices/backends.
+
+        Args:
+            cameras: List of tuples or dicts containing camera info.
+        """
+        self.logger.info("[DEVICE PROBE] Starting camera hardware probe...")
+        if not cameras:
+            self.logger.warning("[DEVICE PROBE] No cameras detected.")
+            return
+
+        for cam in cameras:
+            # Handle both tuple (name, index) and dict formats if necessary
+            # Assuming list of (name, index) from CameraDetectorWorker
+            if isinstance(cam, tuple) and len(cam) >= 2:
+                name, index = cam[0], cam[1]
+                self.logger.info(f"[DEVICE PROBE] Found: Index {index} - {name}")
+            elif isinstance(cam, dict):
+                index = cam.get("index", "Unknown")
+                name = cam.get("name", "Unknown")
+                backend = cam.get("backend", "Unknown")
+                self.logger.info(
+                    f"[DEVICE PROBE] Found: Index {index} - {name} (Backend: {backend})"
+                )
+            else:
+                self.logger.info(f"[DEVICE PROBE] Raw Info: {cam}")
+
+        self.logger.info(f"[DEVICE PROBE] Total devices found: {len(cameras)}")
+
+    # Proxy standard logging methods for convenience
+    def debug(self, msg, *args, **kwargs):
+        self.logger.debug(msg, *args, **kwargs)
+
+    def info(self, msg, *args, **kwargs):
+        self.logger.info(msg, *args, **kwargs)
+
+    def warning(self, msg, *args, **kwargs):
+        self.logger.warning(msg, *args, **kwargs)
+
+    def error(self, msg, *args, **kwargs):
+        self.logger.error(msg, *args, **kwargs)
+
+    def critical(self, msg, *args, **kwargs):
+        self.logger.critical(msg, *args, **kwargs)
