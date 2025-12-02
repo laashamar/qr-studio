@@ -18,6 +18,12 @@ from src.camera.watchdog import Watchdog
 from src.logging_service import QRLogger
 
 
+# Use one shared logger instance for all CameraStream objects to avoid
+# repeatedly creating logger state/handlers which can accumulate memory
+# in long-running loops or tests that create many streams.
+_MODULE_LOGGER = QRLogger()
+
+
 class CameraStream:
     """
     Handles threaded video capturing, decoupling frame reading from processing.
@@ -26,7 +32,7 @@ class CameraStream:
     stream stalling detection (Watchdog), and performance logging (FpsMonitor).
     """
 
-    def __init__(
+    def __init__(self,
         self,
         src: int,
         width: int = config.CAMERA_DEFAULT_WIDTH,
@@ -35,7 +41,8 @@ class CameraStream:
         self.src = src
         self.width = width
         self.height = height
-        self.logger = QRLogger()
+        # Use module-level shared logger to avoid per-instance handler allocation
+        self.logger = _MODULE_LOGGER
 
         # --- Sub-Module Initialization ---
         self.reconnector = Reconnector(self.logger, self.src)
@@ -158,26 +165,22 @@ class CameraStream:
         """Thread-safe release of the camera stream."""
         with self.lock:
             if self.stream and self.stream.isOpened():
-                self.stream.release()
+                try:
+                    self.stream.release()
+                except Exception:
+                    # Ignore errors during release; best-effort
+                    pass
+            # Break the strong reference under the lock so other threads
+            # cannot reacquire it and keep it alive.
+            self.stream = None
 
     def read(self) -> t.Tuple[bool, t.Optional[np.ndarray]]:
         """Returns the most recent frame thread-safely."""
         with self.lock:
             return self.grabbed, self.frame
 
-    def stop(
-        self,
-        join_timeout: float = config.CAMERA_THREAD_JOIN_TIMEOUT_S,
-        aggressive: bool = False,
-    ):
-        """Stops the thread and releases resources deterministically.
-
-        Args:
-            join_timeout: Seconds to wait for thread join before warning.
-            aggressive: If True, perform multi-pass garbage collection and
-                clear all remaining instance attributes to accelerate memory
-                release in tight test loops. Use only in tests or shutdown.
-        """
+    def stop(self, join_timeout: float = config.CAMERA_THREAD_JOIN_TIMEOUT_S):
+        """Stops the thread and releases resources deterministically."""
         import gc
 
         self.logger.debug(f"Stopping CameraStream {self.src} thread...")
@@ -187,48 +190,63 @@ class CameraStream:
         # Release capture to signal any blocking read to return
         try:
             if self.stream:
-                self.stream.release()
-        except (cv2.error, Exception):
-            # OpenCV error during release - stream may already be released
+                try:
+                    self.stream.release()
+                except (cv2.error, Exception):
+                    # OpenCV error during release - stream may already be released
+                    pass
+        except Exception:
+            # Defensive: if stream attribute access fails
             pass
 
         # Join the thread with timeout
-        if self.thread is not None and self.thread.is_alive():
-            self.thread.join(timeout=join_timeout)
+        if self.thread is not None and getattr(self.thread, "is_alive", lambda: False)():
+            try:
+                self.thread.join(timeout=join_timeout)
+            except Exception:
+                pass
 
-        if self.thread and self.thread.is_alive():
-            self.logger.warning(f"CameraStream {self.src} thread failed to join.")
+        if self.thread and getattr(self.thread, "is_alive", lambda: False)():
+            try:
+                self.logger.warning(f"CameraStream {self.src} thread failed to join.")
+            except Exception:
+                pass
 
-        # Clear all references to allow GC
+        # Clear thread reference to allow GC
         self.thread = None
+
+        # Explicitly clear the frame buffer to free memory
+        try:
+            with self.lock:
+                self.frame = None
+                self.grabbed = False
+        except Exception:
+            # If lock is already gone, ignore
+            pass
+
+        # Clear stream reference as well (defensive)
         self.stream = None
 
-        # Clear frame buffer
-        with self.lock:
-            self.frame = None
-            self.grabbed = False
-
-        # Break circular references in helper modules
-        # These may hold references to logger/callbacks
+        # Clear references to helper objects so they can be GC'd deterministically
         self.reconnector = None
         self.watchdog = None
         self.fps_monitor = None
-        self.logger = None
 
-        # Force immediate garbage collection for memory leak tests
+        # Do not clear shared module logger; only drop the instance reference
+        # so per-instance references do not prevent GC of other attributes.
+        try:
+            self.logger = None
+        except Exception:
+            pass
+
+        # Optionally clear the lock reference
+        try:
+            self.lock = None
+        except Exception:
+            pass
+
+        # Help garbage collector in tests
         gc.collect()
-        if aggressive:
-            # Additional passes can help collect lingering cycle participants
-            gc.collect()
-            gc.collect()
-            # As a last resort, clear any remaining attributes to break hidden refs
-            for attr in list(vars(self).keys()):
-                # Skip already cleared items and builtins
-                if getattr(self, attr) is not None:
-                    try:
-                        setattr(self, attr, None)
-                    except Exception:
-                        pass
 
     def is_opened(self) -> bool:
         """Returns the current status of the internal stream."""
