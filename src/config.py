@@ -18,6 +18,8 @@ WINDOW_DEFAULT_HEIGHT = 600
 APP_NAME = "QR-Studio"
 USER_DATA_DIR = pathlib.Path(platformdirs.user_data_dir(APP_NAME))
 LOG_DIR = USER_DATA_DIR
+SAVE_DIR_PNG = USER_DATA_DIR / "png"
+SAVE_DIR_SVG = USER_DATA_DIR / "svg"
 
 
 # --- QR Generator Settings ---
@@ -39,9 +41,6 @@ QR_BORDER_MIN = 0
 QR_BORDER_MAX = 20
 QR_BORDER_DEFAULT = 4
 
-# Colors
-QR_COLOR_DARK = "black"
-QR_COLOR_LIGHT = "white"
 
 # --- File I/O Settings ---
 DEFAULT_SAVE_FILENAME = "qr_code.svg"
@@ -96,6 +95,9 @@ COUNTRY_CODES = [
 MAX_REPORT_HISTORY = 10
 HELP_FILE_PATH = (
     pathlib.Path(__file__).parent.parent / ".resources" / "tooltip_error.html"
+)
+HELP_FORMATS_FILE_PATH = (
+    pathlib.Path(__file__).parent.parent / ".resources" / "tooltip_formats.html"
 )
 
 # --- Hardware Settings ---

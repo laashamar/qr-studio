@@ -6,14 +6,15 @@ Responsible only for UI layout and user interaction.
 Delegates logic to background workers and retrieves constants from config.
 """
 
+import time
 from typing import Any, Dict, Optional
+import time
 
 import segno
 from PySide6.QtCore import QEvent, Qt, QThreadPool, QUrl, Slot
 from PySide6.QtGui import QDesktopServices, QImage, QPixmap
 from PySide6.QtWidgets import (
     QComboBox,
-    QFileDialog,
     QFormLayout,
     QGroupBox,
     QHBoxLayout,
@@ -137,20 +138,7 @@ class GeneratorTab(QWidget):
         self.help_button = QPushButton("?")
         self.help_button.setFixedSize(24, 24)
         self.help_button.setToolTip("Click for help on Error Correction Levels")
-        self.help_button.setStyleSheet(
-            """
-            QPushButton {
-                background-color: Deep Gray;
-                color: white;
-                border-radius: 12px;
-                font-weight: bold;
-                border: none;
-            }
-            QPushButton:hover {
-                background-color: #333;
-            }
-            """
-        )
+        self.help_button.setStyleSheet(styles.HELP_BUTTON_CSS)
         self.help_button.clicked.connect(self.open_help_file)
 
         # Layout for Error Correction + Help
@@ -174,6 +162,26 @@ class GeneratorTab(QWidget):
         self.border_spin.setValue(config.QR_BORDER_DEFAULT)
         self.border_spin.valueChanged.connect(self.schedule_preview_refresh)
         settings_form.addRow("Border:", self.border_spin)
+
+        # Format Selection
+        self.format_combo = QComboBox()
+        self.format_combo.addItems(["PNG", "SVG"])
+        self.format_combo.setCurrentIndex(0)  # Default to PNG
+
+        # Format Help Button
+        self.help_formats_button = QPushButton("?")
+        self.help_formats_button.setFixedSize(24, 24)
+        self.help_formats_button.setToolTip("Click for help on File Formats")
+        self.help_formats_button.setStyleSheet(styles.HELP_BUTTON_CSS)
+        self.help_formats_button.clicked.connect(self.open_help_formats_file)
+
+        # Layout for Format + Help
+        format_layout = QHBoxLayout()
+        format_layout.addWidget(self.format_combo)
+        format_layout.addWidget(self.help_formats_button)
+        format_layout.setContentsMargins(0, 0, 0, 0)
+
+        settings_form.addRow("Format:", format_layout)
 
         return settings_group
 
@@ -343,32 +351,40 @@ class GeneratorTab(QWidget):
         if not self.current_qr:
             return
 
-        file_path, _ = QFileDialog.getSaveFileName(
-            self,
-            "Save QR Code",
-            config.DEFAULT_SAVE_FILENAME,
-            config.FILE_DIALOG_FILTER,
-        )
+        # Determine format and directory
+        fmt = self.format_combo.currentText().lower()
+        if fmt == "png":
+            save_dir = config.SAVE_DIR_PNG
+        else:
+            save_dir = config.SAVE_DIR_SVG
 
-        if file_path:
-            scale = self.scale_spin.value()
-            border = self.border_spin.value()
+        # Ensure directory exists
+        save_dir.mkdir(parents=True, exist_ok=True)
 
-            # Disable button to prevent double-save
-            self.btn_save.setEnabled(False)
+        # Generate filename with timestamp (nanoseconds for uniqueness)
+        import time
 
-            worker = QRSaverWorker(self.current_qr, file_path, scale, border)
-            worker.signals.result.connect(self.handle_save_success)
-            worker.signals.error.connect(self.handle_worker_error)
-            # Ensure button is re-enabled on finish
-            worker.signals.finished.connect(lambda: self.btn_save.setEnabled(True))
-            self.threadpool.start(worker)
+        timestamp = time.time_ns()
+        filename = f"qr_{timestamp}.{fmt}"
+        file_path = str(save_dir / filename)
+
+        scale = self.scale_spin.value()
+        border = self.border_spin.value()
+
+        # Disable button to prevent double-save
+        self.btn_save.setEnabled(False)
+
+        worker = QRSaverWorker(self.current_qr, file_path, scale, border)
+        worker.signals.result.connect(self.handle_save_success)
+        worker.signals.error.connect(self.handle_worker_error)
+        # Ensure button is re-enabled on finish
+        worker.signals.finished.connect(lambda: self.btn_save.setEnabled(True))
+        self.threadpool.start(worker)
 
     @Slot(object)
     def handle_save_success(self, file_path):
         """Notifies the user that the file was saved successfully."""
         QMessageBox.information(self, "Success", f"Saved to {file_path}")
-        self.reset_fields()
 
     def reset_fields(self):
         """Reset all input fields and state."""
@@ -385,4 +401,10 @@ class GeneratorTab(QWidget):
     def open_help_file(self):
         """Opens the help HTML file in the default web browser."""
         url = QUrl.fromLocalFile(str(config.HELP_FILE_PATH))
+        QDesktopServices.openUrl(url)
+
+    @Slot()
+    def open_help_formats_file(self):
+        """Opens the help HTML file for formats in the default web browser."""
+        url = QUrl.fromLocalFile(str(config.HELP_FORMATS_FILE_PATH))
         QDesktopServices.openUrl(url)
