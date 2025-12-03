@@ -99,7 +99,7 @@ This project relies on deterministic, CI-friendly tests. We mock hardware, GUI d
   - Camera diagnostics UI: `tests/unit/test_diagnostics.py` tests error widget with parent visibility patterns.
   - Reader tab coordination: `tests/unit/test_reader_tab.py` patches `start_camera_detection` to prevent thread spawning during widget init.
   - Qt dialogs and threads: `tests/unit/test_image_reader.py` (lines ~24-69, 103-130) patches `QFileDialog`, `QMessageBox`, `QGuiApplication.clipboard`; `tests/unit/test_reader_tab.py` patches `QThreadPool.start`.
-  - Generator workers orchestration: `tests/unit/test_generator.py` (lines ~71-93, 122-132) patches `QRGeneratorWorker`, `QRSaverWorker`, and `QFileDialog.getSaveFileName`.
+  - Generator workers orchestration: `tests/unit/test_generator.py` (lines ~71-93, 122-132) patches `QRGeneratorWorker` and `QRSaverWorker`.
   - Reporting side-effects: `tests/unit/test_reporting.py` (lines ~17-24, 38, 82, 107, 147, 173, 178) patches config dirs, CSS, logger, and `webbrowser.open`.
   - Logging setup isolation: `tests/unit/test_logging_service.py` (lines ~60-85) patches `RotatingFileHandler` and `config.LOG_DIR`.
   - Camera backend timing: `tests/unit/test_stream.py` patches `cv2.VideoCapture` and time to avoid real delays; module-specific tests live in `tests/unit/test_reconnection.py`, `tests/unit/test_watchdog.py`, and `tests/unit/test_fps_monitor.py`.

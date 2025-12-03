@@ -121,35 +121,58 @@ def test_open_help_file(generator):
     with patch("PySide6.QtGui.QDesktopServices.openUrl") as mock_open:
         generator.open_help_file()
         mock_open.assert_called_once()
+        # Verify it opens the correct file (error levels)
+        args = mock_open.call_args[0]
+        assert "tooltip_error.html" in args[0].toString()
+
+
+def test_open_help_formats_file(generator):
+    with patch("PySide6.QtGui.QDesktopServices.openUrl") as mock_open:
+        generator.open_help_formats_file()
+        mock_open.assert_called_once()
+        # Verify it opens the correct file (formats)
+        args = mock_open.call_args[0]
+        assert "tooltip_formats.html" in args[0].toString()
 
 
 # Anchor: generator-save-qr
 def test_save_qr(generator):
     generator.current_qr = MagicMock()
 
-    with (
-        patch(
-            "PySide6.QtWidgets.QFileDialog.getSaveFileName",
-            return_value=("test.svg", "SVG"),
-        ),
-        patch("PySide6.QtWidgets.QMessageBox.information") as mock_msg_box,
-    ):
+    # Test saving as PNG (default)
+    # Mock pathlib.Path.mkdir to avoid actual filesystem changes
+    with patch("pathlib.Path.mkdir") as mock_mkdir:
         with patch("src.generator.QRSaverWorker") as MockWorker:
             with patch.object(generator.threadpool, "start") as mock_start:
-                generator.save_qr()
-                MockWorker.assert_called_once()
-                mock_start.assert_called_once()
-                assert generator.btn_save.isEnabled() is False
+                with patch("PySide6.QtWidgets.QMessageBox.information") as mock_msg_box:
+                    generator.save_qr()
 
-        # Test reset after save success
-        generator.handle_save_success("test.svg")
-        mock_msg_box.assert_called_once()
-        assert generator.current_qr is None
-        assert generator.text_input.toPlainText() == ""
-        assert generator.summary_display.toPlainText() == ""
-        assert generator.btn_save.isEnabled() is False
-        # Verify type combo is reset to Text / URL (index 0)
-        assert generator.type_combo.currentIndex() == 0
+                    mock_mkdir.assert_called()
+                    MockWorker.assert_called_once()
+                    mock_start.assert_called_once()
+
+                    # Verify worker initialized with path containing 'png'
+                    args = MockWorker.call_args[0]
+                    assert "png" in args[1]
+                    assert generator.btn_save.isEnabled() is False
+
+                    # Test NO reset after save success
+                    # Set some dummy text to verify it persists
+                    generator.text_input.setPlainText("Some content")
+
+                    generator.handle_save_success(args[1])
+                    mock_msg_box.assert_called_once()
+
+                    # Verify state is PRESERVED
+                    assert generator.current_qr is not None
+                    assert generator.text_input.toPlainText() == "Some content"
+                    # btn_save might be False here because save_qr disabled it
+                    # and we didn't trigger the finished signal,
+                    # but the important part is that reset_fields didn't clear the data.
+
+                    # Verify type combo is NOT reset
+                    # (should stay at whatever it was, default 0)
+                    assert generator.type_combo.currentIndex() == 0
 
 
 # --- Phase 4: Composition Method Tests ---
@@ -201,6 +224,12 @@ def test_create_settings_panel(generator):
     assert generator.border_spin.minimum() == config.QR_BORDER_MIN
     assert generator.border_spin.maximum() == config.QR_BORDER_MAX
     assert generator.border_spin.value() == config.QR_BORDER_DEFAULT
+
+    # Verify format combo
+    assert generator.format_combo is not None
+    assert generator.format_combo.count() == 2
+    assert generator.format_combo.itemText(0) == "PNG"
+    assert generator.format_combo.itemText(1) == "SVG"
 
 
 # Anchor: generator-composition-preview-area
