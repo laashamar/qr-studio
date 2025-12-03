@@ -14,7 +14,7 @@ QR Studio is a privacy-focused, feature-rich desktop application that eliminates
 
 ### 🎨 **QR Code Generator**
 
-- **Professional Output**: Generate vector SVG files for print-ready quality, plus PNG and PDF formats
+- **Professional Output**: Generate vector SVG files for print-ready quality, plus PNG format
 - **Rich Content Types**: Text, URLs, Wi-Fi credentials, vCard contacts, Email, Phone numbers, and SMS
 - **Asynchronous Processing**: Non-blocking UI with worker threads ensures smooth operation even with large QR codes
 - **Full Customization**: Adjustable error correction levels (L/M/Q/H), scale, border size, and colors
@@ -106,7 +106,8 @@ On first launch, QR Studio will guide you through a quick setup wizard to config
 3. Enter your content or fill in the dialog form
 4. Adjust settings (error correction, scale, border)
 5. Preview updates in real-time
-6. Click **Save QR Code** and choose your format (SVG/PNG/PDF)
+6. Select your format (PNG/SVG) from the dropdown
+7. Click **Save QR Code**
 
 **Pro tip**: Use SVG format for logos and print materials—it scales infinitely without quality loss.
 

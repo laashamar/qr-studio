@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QR Code File Formats: PNG vs SVG</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            max-width: 800px;
+            margin: 40px auto;
+            padding: 20px;
+            background-color: #222831;
+            color: #DFD0B8;
+            line-height: 1.6;
+        }
+        h1 {
+            color: #948979;
+            border-bottom: 2px solid #393E46;
+            padding-bottom: 10px;
+        }
+        h2 {
+            color: #948979;
+            margin-top: 30px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+        }
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border: 1px solid #393E46;
+        }
+        th {
+            background-color: #393E46;
+            color: #DFD0B8;
+        }
+        tr:nth-child(even) {
+            background-color: #2a2f38;
+        }
+        .format {
+            font-weight: bold;
+            color: #948979;
+        }
+        .recommendation {
+            background-color: #393E46;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 20px 0;
+        }
+    </style>
+</head>
+<body>
+    <main>
+    <h1>QR Code File Formats: PNG vs SVG</h1>
+
+    <p>Choosing the right file format ensures your QR code looks sharp and works correctly wherever it's used.</p>
+
+    <h2>Format Comparison</h2>
+
+    <table>
+        <caption>Differences between PNG and SVG</caption>
+        <thead>
+            <tr>
+                <th scope="col">Feature</th>
+                <th scope="col">PNG (Raster)</th>
+                <th scope="col">SVG (Vector)</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td class="format">Scalability</td>
+                <td>Pixelates when enlarged. Fixed resolution.</td>
+                <td>Infinite scalability. Always sharp at any size.</td>
+            </tr>
+            <tr>
+                <td class="format">File Size</td>
+                <td>Generally larger for high resolution.</td>
+                <td>Very small and efficient.</td>
+            </tr>
+            <tr>
+                <td class="format">Compatibility</td>
+                <td>Universal. Works in all apps, browsers, and documents.</td>
+                <td>Supported by modern browsers and design tools, but not all basic document editors.</td>
+            </tr>
+            <tr>
+                <td class="format">Editing</td>
+                <td>Hard to edit individual elements.</td>
+                <td>Easy to recolor or modify paths in vector software (Illustrator, Inkscape).</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <div class="recommendation">
+        <h2>When to use which?</h2>
+        <ul>
+            <li><strong>Use PNG when:</strong>
+                <ul>
+                    <li>You need a quick image for a website, email, or Word document.</li>
+                    <li>You are sharing the QR code on social media.</li>
+                    <li>Compatibility is the top priority.</li>
+                </ul>
+            </li>
+            <li><strong>Use SVG when:</strong>
+                <ul>
+                    <li>You are sending the QR code to a professional printer.</li>
+                    <li>You plan to resize the QR code significantly (e.g., for a billboard or poster).</li>
+                    <li>You want to edit the colors or shape in design software.</li>
+                </ul>
+            </li>
+        </ul>
+    </div>
+    </main>
+</body>
+</html>
