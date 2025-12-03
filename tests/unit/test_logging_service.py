@@ -47,7 +47,9 @@ def clean_logger():
 
     # Clear existing handlers from the underlying logger
     logger = logging.getLogger(config.APP_NAME)
-    logger.handlers = []
+    for handler in logger.handlers[:]:
+        handler.close()
+        logger.removeHandler(handler)
 
     return QRLogger()
 
@@ -84,7 +86,10 @@ def test_setup_handlers_file_permission_error(MockHandler, capsys):
     # Force reset
     QRLogger._instance = None
     QRLogger._initialized = False
-    logging.getLogger(config.APP_NAME).handlers = []
+    logger = logging.getLogger(config.APP_NAME)
+    for handler in logger.handlers[:]:
+        handler.close()
+        logger.removeHandler(handler)
 
     # Simulate permission error
     MockHandler.side_effect = PermissionError("Access denied")
