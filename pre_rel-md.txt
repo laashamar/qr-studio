@@ -1,0 +1,111 @@
+👍 — full pre‑release v1.0 checklist `
+
+Python Application v1.0 Pre‑Release Checklist
+
+Governance and Readiness
+- Release scope locked: all issues closed or deferred with notes in release docs.
+- Version set: pyproject.toml / version updated to 1.0.0, tag planned as v1.0.0.
+- Ownership recorded: maintainers, support channel, and escalation rota defined in SUPPORT.md.
+- Risk review complete: known issues documented in KNOWN_ISSUES.md.
+- Rollback plan ready: procedure for reverting to last stable version, including data migration rollback.
+
+Code Quality and Style
+- Static checks clean:
+  - ruff check .
+  - ruff format .
+  - black --check .
+  - mypy --strict .
+- Security linters clean:
+  - bandit -r . -x tests
+  - safety scan --full-report
+- Docstrings present for public functions, classes, and modules.
+
+Tests and Coverage
+- Unit tests pass: pytest -q
+- Coverage threshold met: ≥93% overall, ≥95% for critical modules.
+  - pytest --cov=src --cov-report=term-missing
+- Mutation testing: mutmut run and mutmut results show no surviving critical mutations.
+- Determinism checks: tests repeat with identical results.
+- Test matrix: executed on supported Python versions and OS (Windows, macOS, Linux).
+
+Packaging and Dependencies
+- Dependencies pinned and locked:
+  - pip-compile --generate-hashes
+- Wheel/SDist build clean:
+  - python -m build
+  - twine check dist/*
+- Reproducible build: no time/path sensitive artifacts.
+- Dependency audit: no known CVEs in runtime deps.
+
+Configuration and Secrets
+- 12‑factor config: environment variables or .env (ignored by git).
+- Secrets managed via secure vaults; no secrets in repo.
+- Config schema validated at startup.
+- Feature flags documented and tested.
+
+Security and Compliance
+- Input validation and escaping at all boundaries.
+- Authentication/authorization tested; tokens rotated.
+- Logging hygiene: no sensitive data in logs.
+- License compliance: LICENSE and THIRDPARTYNOTICES.md present.
+- Privacy notice documented.
+
+Performance and Profiling
+- Baseline benchmarks documented.
+  - python -m cProfile -o profile.out app.py
+  - snakeviz profile.out
+- Cold/warm start measured.
+- Concurrency tested (async, locks, queues).
+- Small‑file I/O throughput validated.
+
+Runtime Robustness
+- Graceful shutdown on SIGINT/SIGTERM.
+- Retry/backoff with jitter for transient failures.
+- Health checks: liveness/readiness endpoints or CLI self‑test.
+- Observability: structured logging, correlation IDs, metrics sink.
+- Error reporting integrated (e.g. Sentry).
+
+Documentation and Onboarding
+- README complete: install, quickstart, supported environments, limitations.
+- Usage docs: CLI/GUI reference, config parameters, examples.
+- Architecture overview: data flow, modules, boundaries.
+- Changelog: CHANGELOG.md with semver categories, v1.0.0 section complete.
+- Migration notes: breaking changes and scripts.
+
+Distribution and Release
+- Artifact signing verified.
+- Docker image (if relevant): minimal base, non‑root user, SBOM generated.
+- Release tag and notes prepared.
+- Post‑release validation: smoke test against published artifact.
+
+Windows‑Specific Checks
+- Long paths tested; registry key verified.
+- Event tracing/log rotation validated.
+- Defender exclusions documented and removed before release.
+- Installer/runner tested for install, uninstall, upgrade.
+
+Evidence Capture
+- Create report folder:
+  - PowerShell:
+    `
+    $ts = Get-Date -Format "yyyyMMdd-HHmmss"
+    $out = "release-evidence-$ts"; New-Item -ItemType Directory $out
+    `
+- Collect tool outputs:
+  - ruff check . | Tee-Object "$out\ruff.txt"
+  - mypy --strict . | Tee-Object "$out\mypy.txt"
+  - pytest --cov=src --cov-report=term-missing | Tee-Object "$out\tests.txt"
+  - bandit -r . -x tests | Tee-Object "$out\bandit.txt"
+  - safety scan --full-report | Tee-Object "$out\safety.txt"
+  - python -m build | Tee-Object "$out\build.txt"
+
+Final Go/No‑Go
+1. Quality gates passed.
+2. Security gates passed.
+3. Packaging validated.
+4. Performance within bounds.
+5. Documentation complete.
+6. Operations ready.
+7. Release assets prepared.
+8. Rollback plan tested.
+`

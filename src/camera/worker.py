@@ -1,15 +1,21 @@
+# worker.py
+
 """
 Camera worker for frame capture and QR code detection.
 
-Handles the main video capture loop, delegating QR detection and visualization
-to the vision module. Runs in a background thread to avoid blocking the UI.
+Handles the main video capture loop by consuming frames from the robust
+CameraStream. Delegates QR detection and visualization to the vision module.
+Runs in a background thread via QThreadPool.
 """
+
+import time
 
 import cv2
 from PySide6.QtCore import Signal
 from PySide6.QtGui import QImage
 
 from src import config, vision
+from src.camera.stream import CameraStream
 from src.core import BaseWorkerSignals, SafeRunnable
 
 
@@ -26,15 +32,14 @@ class CameraWorker(SafeRunnable):
     """
     Worker thread for handling camera capture and QR detection.
 
-    Runs in a background thread to avoid blocking the UI. Continuously captures
-    frames, detects QR codes, and emits signals for UI updates.
+    Uses CameraStream for robust frame acquisition (reconnection, watchdog).
+    Continuously polls the stream, detects QR codes, and emits signals.
 
     Threading Contract:
-    - Call stop() to signal the loop to terminate
-    - Emits frame_captured for each processed frame
-    - Emits code_detected when QR code is found
-    - Emits finished when loop exits
-    - Emits error if camera fails to open
+    - Call stop() to signal the loop to terminate.
+    - Emits frame_captured for each processed frame.
+    - Emits code_detected when QR code is found.
+    - Emits finished when loop exits.
     """
 
     def __init__(self, camera_index=config.DEFAULT_CAMERA_INDEX):
@@ -47,19 +52,27 @@ class CameraWorker(SafeRunnable):
         """
         Main capture loop.
 
-        Delegates analysis and visualization to the vision module.
-        Converts frames from BGR (OpenCV) to RGB (Qt) for display.
+        Initializes CameraStream, polls for frames, and delegates processing.
+        Handles graceful shutdown and resource cleanup via CameraStream context.
         """
-        cap = cv2.VideoCapture(self.camera_index)
-
-        if not cap.isOpened():
-            raise Exception("Could not open camera: Camera index 0 unavailable")
+        # Initialize the robust stream wrapper
+        stream = CameraStream(
+            self.camera_index,
+            width=config.CAMERA_DEFAULT_WIDTH,
+            height=config.CAMERA_DEFAULT_HEIGHT,
+        )
+        stream.start()
 
         try:
             while self.is_running:
-                ret, frame = cap.read()
+                # Poll the stream for the latest frame (non-blocking)
+                ret, frame = stream.read()
+
                 if not ret:
-                    break
+                    # Stream might be initializing, reconnecting, or camera is dead.
+                    # Sleep briefly to prevent busy-looping CPU usage.
+                    time.sleep(0.02)
+                    continue
 
                 # --- 1. Analysis (Pure Logic) ---
                 # Delegate detection to vision module
@@ -77,16 +90,23 @@ class CameraWorker(SafeRunnable):
                 rgb_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
                 h, w, ch = rgb_frame.shape
                 bytes_per_line = ch * w
+
+                # Create QImage from data
+                # copy() is essential because rgb_frame.data is pointer to local memory
                 qt_image = QImage(
                     rgb_frame.data, w, h, bytes_per_line, QImage.Format.Format_RGB888
-                )
+                ).copy()
 
-                # Copy the image to ensure data ownership is transferred safely
-                # (QImage from buffer shares memory by default)
-                self.signals.frame_captured.emit(qt_image.copy())
+                self.signals.frame_captured.emit(qt_image)
+
+                # Optional: yield slightly to UI thread if needed, though QThreadPool
+                # handles scheduling. A tiny sleep ensures we don't hog the GIL
+                # if frames are coming in faster than UI renders.
+                time.sleep(0.005)
 
         finally:
-            cap.release()
+            # Ensure resources are released when the loop ends or crashes
+            stream.stop()
 
     def stop(self):
         """
