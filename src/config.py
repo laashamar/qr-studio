@@ -41,9 +41,6 @@ QR_BORDER_MIN = 0
 QR_BORDER_MAX = 20
 QR_BORDER_DEFAULT = 4
 
-# Colors
-QR_COLOR_DARK = "black"
-QR_COLOR_LIGHT = "white"
 
 # --- File I/O Settings ---
 DEFAULT_SAVE_FILENAME = "qr_code.svg"

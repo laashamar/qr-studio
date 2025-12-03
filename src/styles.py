@@ -122,3 +122,17 @@ REPORT_CSS = f"""
     animation: bounce 0.6s infinite alternate;
 }}
 """
+
+# --- Help Button Style ---
+HELP_BUTTON_CSS = """
+    QPushButton {
+        background-color: #333333; /* Deep Gray */
+        color: white;
+        border-radius: 12px;
+        font-weight: bold;
+        border: none;
+    }
+    QPushButton:hover {
+        background-color: #555555;
+    }
+"""

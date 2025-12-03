@@ -14,7 +14,7 @@ import segno
 from PySide6.QtCore import Signal
 from PySide6.QtGui import QImage
 
-from src import config
+from src import config, styles
 from src.camera.stream import CameraStream  # UPDATED IMPORT
 from src.core import BaseWorkerSignals, SafeRunnable
 from src.logging_service import QRLogger
@@ -55,8 +55,8 @@ class QRGeneratorWorker(SafeRunnable):
             kind="png",
             scale=self.scale,
             border=self.border,
-            dark=config.QR_COLOR_DARK,
-            light=config.QR_COLOR_LIGHT,
+            dark=styles.QR_COLOR_DARK,
+            light=styles.QR_COLOR_LIGHT,
         )
         buff.seek(0)
         data = buff.getvalue()
@@ -88,8 +88,8 @@ class QRSaverWorker(SafeRunnable):
             self.file_path,
             scale=self.scale,
             border=self.border,
-            dark=config.QR_COLOR_DARK,
-            light=config.QR_COLOR_LIGHT,
+            dark=styles.QR_COLOR_DARK,
+            light=styles.QR_COLOR_LIGHT,
         )
         self.signals.result.emit(self.file_path)
 
