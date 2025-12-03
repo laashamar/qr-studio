@@ -359,10 +359,10 @@ class GeneratorTab(QWidget):
         # Ensure directory exists
         save_dir.mkdir(parents=True, exist_ok=True)
 
-        # Generate filename with timestamp
+        # Generate filename with timestamp (nanoseconds for uniqueness)
         import time
 
-        timestamp = int(time.time())
+        timestamp = time.time_ns()
         filename = f"qr_{timestamp}.{fmt}"
         file_path = str(save_dir / filename)
 
