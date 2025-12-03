@@ -136,20 +136,7 @@ class GeneratorTab(QWidget):
         self.help_button = QPushButton("?")
         self.help_button.setFixedSize(24, 24)
         self.help_button.setToolTip("Click for help on Error Correction Levels")
-        self.help_button.setStyleSheet(
-            """
-            QPushButton {
-                background-color: Deep Gray;
-                color: white;
-                border-radius: 12px;
-                font-weight: bold;
-                border: none;
-            }
-            QPushButton:hover {
-                background-color: #333;
-            }
-            """
-        )
+        self.help_button.setStyleSheet(styles.HELP_BUTTON_CSS)
         self.help_button.clicked.connect(self.open_help_file)
 
         # Layout for Error Correction + Help
@@ -183,20 +170,7 @@ class GeneratorTab(QWidget):
         self.help_formats_button = QPushButton("?")
         self.help_formats_button.setFixedSize(24, 24)
         self.help_formats_button.setToolTip("Click for help on File Formats")
-        self.help_formats_button.setStyleSheet(
-            """
-            QPushButton {
-                background-color: Deep Gray;
-                color: white;
-                border-radius: 12px;
-                font-weight: bold;
-                border: none;
-            }
-            QPushButton:hover {
-                background-color: #333;
-            }
-            """
-        )
+        self.help_formats_button.setStyleSheet(styles.HELP_BUTTON_CSS)
         self.help_formats_button.clicked.connect(self.open_help_formats_file)
 
         # Layout for Format + Help

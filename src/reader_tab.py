@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from src import config, styles
+from src import styles
 from src.camera.detector import CameraDetectorWorker
 from src.camera.diagnostics import CameraErrorWidget
 from src.camera.worker import CameraWorker
@@ -87,8 +87,8 @@ class ReaderTab(QWidget):
         self.lbl_feed = QLabel("Camera Off")
         self.lbl_feed.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.lbl_feed.setStyleSheet(
-            f"background-color: {config.QR_COLOR_DARK}; "
-            f"color: {config.QR_COLOR_LIGHT}; "
+            f"background-color: {styles.QR_COLOR_DARK}; "
+            f"color: {styles.QR_COLOR_LIGHT}; "
             f"border: 1px solid {styles.PALETTE_CONTAINER};"
         )
         self.lbl_feed.setMinimumSize(400, 300)
