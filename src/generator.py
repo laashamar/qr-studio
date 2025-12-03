@@ -8,6 +8,7 @@ Delegates logic to background workers and retrieves constants from config.
 
 import time
 from typing import Any, Dict, Optional
+import time
 
 import segno
 from PySide6.QtCore import QEvent, Qt, QThreadPool, QUrl, Slot
