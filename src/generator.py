@@ -7,6 +7,7 @@ Delegates logic to background workers and retrieves constants from config.
 """
 
 from typing import Any, Dict, Optional
+import time
 
 import segno
 from PySide6.QtCore import QEvent, Qt, QThreadPool, QUrl, Slot
@@ -360,8 +361,6 @@ class GeneratorTab(QWidget):
         save_dir.mkdir(parents=True, exist_ok=True)
 
         # Generate filename with timestamp
-        import time
-
         timestamp = int(time.time())
         filename = f"qr_{timestamp}.{fmt}"
         file_path = str(save_dir / filename)
