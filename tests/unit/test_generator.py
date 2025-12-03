@@ -3,6 +3,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from src import config
 from src.generator import GeneratorTab
 
 
@@ -193,12 +194,8 @@ def test_save_qr_svg(generator):
                     MockWorker.assert_called_once()
                     mock_start.assert_called_once()
                     
-                    # Verify worker initialized with path containing 'svg'
-                    args = MockWorker.call_args[0]
-                    assert "svg" in args[1]
-                    
                     # Verify SAVE_DIR_SVG is used (path should contain svg directory)
-                    from src import config
+                    args = MockWorker.call_args[0]
                     assert str(config.SAVE_DIR_SVG) in args[1]
                     
                     assert generator.btn_save.isEnabled() is False
