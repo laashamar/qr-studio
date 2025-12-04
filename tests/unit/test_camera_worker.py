@@ -121,9 +121,9 @@ def test_stream_read_failure_handling(mock_stream_cls, camera_worker):
 
     mock_stream.read.side_effect = side_effect_read
 
-    # We patch time.sleep to speed up the test
-    with patch("time.sleep") as mock_sleep:
+    # We patch src.camera.worker.time to ensure we mock the module's reference
+    with patch("src.camera.worker.time") as mock_time:
         camera_worker.work()
 
         # Should have slept when read failed
-        assert mock_sleep.called
+        assert mock_time.sleep.called
