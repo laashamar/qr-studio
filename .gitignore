@@ -54,3 +54,9 @@ ANTIGRAVITY_SETUP.md
 # --- Temporary / Logs ---
 prepare_notebooklm.py
 full_crash_log.txt
+
+# --- User Requested Ignores ---
+poetry.lock
+QR-Studio.spec
+.resources/*.old
+.resources/*.png
