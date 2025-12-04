@@ -230,9 +230,7 @@ class GeneratorTab(QWidget):
         self.lbl_preview.setText("Enter content to generate QR")
         self.lbl_preview.setPixmap(QPixmap())
         self.btn_save.setEnabled(False)
-        self.lbl_preview.setText("Enter content to generate QR")
-        self.lbl_preview.setPixmap(QPixmap())
-        self.btn_save.setEnabled(False)
+
         self.text_input.clear()
         self.summary_display.clear()
 
