@@ -50,3 +50,16 @@ Desktop.ini
 # --- Antigravity Documentation ---
 ANTIGRAVITY_MANUAL.md
 ANTIGRAVITY_SETUP.md
+
+# --- Temporary / Logs ---
+prepare_notebooklm.py
+full_crash_log.txt
+
+# --- User Requested Ignores ---
+poetry.lock
+QR-Studio.spec
+.resources/*.old
+.resources/*.png
+.resources/*.jpg
+.resources/qr2.html
+.resources/LICENSE.txt

@@ -1,5 +1,6 @@
 # tests/unit/test_reporting.py
 
+import shutil
 from unittest.mock import patch
 
 import pytest
@@ -191,3 +192,62 @@ def test_generate_report_bundle_browser_error(
                 for call in mock_logger.warning.call_args_list
             )
             assert found
+
+
+def test_generate_report_bundle_missing_sources(tmp_path):
+    """Test early return if source files don't exist."""
+    # Paths that don't exist
+    report_path = tmp_path / "missing.html"
+    cov_dir = tmp_path / "missing_dir"
+
+    with patch("src.reporting.logger") as mock_logger:
+        generate_report_bundle(report_path, cov_dir)
+
+        # Should log warning and return
+        mock_logger.warning.assert_called_once()
+        assert "not found" in str(mock_logger.warning.call_args)
+
+
+def test_generate_report_bundle_permissions_error(tmp_path, mock_platformdirs):
+    """Test error handling during directory creation or file move."""
+    report_path = tmp_path / "report.html"
+    report_path.write_text("content", encoding="utf-8")
+    cov_dir = tmp_path / "htmlcov"
+    cov_dir.mkdir()
+
+    # Mock destination directory creation to fail
+    with patch("pathlib.Path.mkdir", side_effect=OSError("Permission Denied")):
+        with patch("src.reporting.logger") as mock_logger:
+            generate_report_bundle(report_path, cov_dir)
+
+            mock_logger.error.assert_called()
+            assert "Failed to create destination" in str(mock_logger.error.call_args)
+
+
+def test_prune_old_reports_locked_file(tmp_path):
+    """Test that _prune_old_reports handles PermissionError gracefully."""
+    reports_dir = tmp_path / "reports"
+    reports_dir.mkdir()
+
+    # Create old folders
+    for i in range(15):
+        (reports_dir / f"2025-01-{i + 1:02d}_00-00-00").mkdir()
+
+    # Mock shutil.rmtree to raise PermissionError for one specific folder
+    original_rmtree = shutil.rmtree
+
+    def side_effect(path):
+        if "2025-01-01" in str(path):
+            raise PermissionError("File locked")
+        original_rmtree(path)
+
+    with patch("shutil.rmtree", side_effect=side_effect):
+        with patch("src.reporting.logger") as mock_logger:
+            _prune_old_reports(reports_dir)
+
+            # Should have logged a warning for the locked file
+            found_warning = any(
+                "Could not delete" in str(call)
+                for call in mock_logger.warning.call_args_list
+            )
+            assert found_warning

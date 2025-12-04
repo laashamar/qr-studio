@@ -1,46 +1,129 @@
-# tests/test_generator_help.py
+# tests/unit/test_camera_worker.py
 
 from unittest.mock import patch
 
+import numpy as np
 import pytest
-from PySide6.QtCore import QUrl
+from PySide6.QtGui import QImage
 
-from src import config
-from src.generator import GeneratorTab
+from src.camera.worker import CameraWorker
 
 
 @pytest.fixture
-def generator_tab(qtbot):
-    """Fixture to create and register the GeneratorTab widget."""
-    widget = GeneratorTab()
-    qtbot.addWidget(widget)
-    return widget
+def camera_worker():
+    """Fixture to create a CameraWorker instance."""
+    worker = CameraWorker(camera_index=0)
+    yield worker
+    worker.stop()
 
 
-# Anchor: generator-help-button-exists
-def test_help_button_exists(generator_tab):
-    """Verify the help button is created and added to the layout."""
-    assert hasattr(generator_tab, "help_button")
-    assert generator_tab.help_button is not None
-    assert (
-        generator_tab.help_button.toolTip()
-        == "Click for help on Error Correction Levels"
-    )
+def test_initialization(camera_worker):
+    """Verify worker initializes with correct default state."""
+    assert camera_worker.camera_index == 0
+    assert camera_worker.is_running is True
+    assert camera_worker.signals is not None
 
 
-# Anchor: generator-help-open-url
-def test_open_help_file(generator_tab):
-    """Verify open_help_file calls QDesktopServices.openUrl with correct path."""
-    with patch("src.generator.QDesktopServices.openUrl") as mock_open_url:
-        generator_tab.open_help_file()
+@patch("src.camera.worker.CameraStream")
+@patch("src.camera.worker.vision")
+def test_work_loop_frame_capture(mock_vision, mock_stream_cls, camera_worker, qtbot):
+    """Verify the work loop captures frames and emits signals."""
+    # Setup mocks
+    mock_stream = mock_stream_cls.return_value
 
-        expected_url = QUrl.fromLocalFile(str(config.HELP_FILE_PATH))
-        mock_open_url.assert_called_once_with(expected_url)
+    # Create a dummy frame (100x100 black image)
+    dummy_frame = np.zeros((100, 100, 3), dtype=np.uint8)
+
+    # Configure stream.read() to return (True, dummy_frame) once, then stop the worker
+    def side_effect_read():
+        if camera_worker.is_running:
+            # Stop after one successful read to exit the loop in the test
+            camera_worker.stop()
+            return True, dummy_frame
+        return False, None
+
+    mock_stream.read.side_effect = side_effect_read
+
+    # Mock vision detection to return nothing
+    mock_vision.detect_qr.return_value = (None, None)
+
+    # Watch for signals
+    with qtbot.waitSignal(
+        camera_worker.signals.frame_captured, timeout=1000
+    ) as blocker:
+        camera_worker.work()
+
+    # Verify stream interactions
+    mock_stream_cls.assert_called_once()
+    mock_stream.start.assert_called_once()
+    mock_stream.stop.assert_called_once()
+
+    # Verify signal emission
+    assert isinstance(blocker.args[0], QImage)
 
 
-# Anchor: generator-help-file-exists
-def test_help_file_path_exists():
-    """Verify the help file actually exists on disk."""
-    assert (
-        config.HELP_FILE_PATH.exists()
-    ), f"Help file not found at {config.HELP_FILE_PATH}"
+@patch("src.camera.worker.CameraStream")
+@patch("src.camera.worker.vision")
+def test_work_loop_qr_detection(mock_vision, mock_stream_cls, camera_worker, qtbot):
+    """Verify the work loop emits code_detected when a QR code is found."""
+    # Setup mocks
+    mock_stream = mock_stream_cls.return_value
+    dummy_frame = np.zeros((100, 100, 3), dtype=np.uint8)
+
+    # Configure stream to return one frame then stop
+    def side_effect_read():
+        camera_worker.stop()
+        return True, dummy_frame
+
+    mock_stream.read.side_effect = side_effect_read
+
+    # Mock vision to return a detected code
+    mock_vision.detect_qr.return_value = ("TEST_QR_CODE", [1, 2, 3, 4])
+    mock_vision.draw_bounding_box.return_value = dummy_frame
+
+    # Watch for signals
+    # Watch for signals
+    with qtbot.waitSignal(camera_worker.signals.code_detected, timeout=1000) as blocker:
+        camera_worker.work()
+
+    assert blocker.args[0] == "TEST_QR_CODE"
+
+    # Verify vision calls
+    mock_vision.detect_qr.assert_called_once_with(dummy_frame)
+    mock_vision.draw_bounding_box.assert_called_once()
+
+
+@patch("src.camera.worker.CameraStream")
+def test_stop_method(mock_stream_cls, camera_worker):
+    """Verify stop() sets is_running to False."""
+    assert camera_worker.is_running is True
+    camera_worker.stop()
+    assert camera_worker.is_running is False
+
+
+@patch("src.camera.worker.CameraStream")
+def test_stream_read_failure_handling(mock_stream_cls, camera_worker):
+    """Verify worker handles stream read failures gracefully."""
+    mock_stream = mock_stream_cls.return_value
+
+    # Configure read to return False (failure) then stop
+    # We need to simulate a few failures to hit the sleep/continue path
+    # then stop the worker to exit the loop
+
+    call_count = 0
+
+    def side_effect_read():
+        nonlocal call_count
+        call_count += 1
+        if call_count >= 2:
+            camera_worker.stop()
+        return False, None
+
+    mock_stream.read.side_effect = side_effect_read
+
+    # We patch src.camera.worker.time to ensure we mock the module's reference
+    with patch("src.camera.worker.time") as mock_time:
+        camera_worker.work()
+
+        # Should have slept when read failed
+        assert mock_time.sleep.called

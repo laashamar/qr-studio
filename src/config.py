@@ -6,6 +6,7 @@ Centralizes all hardcoded values to ensure easy maintenance and consistency.
 """
 
 import pathlib
+import sys  # Added for PyInstaller frozen check
 
 import platformdirs
 
@@ -93,12 +94,28 @@ COUNTRY_CODES = [
 
 # --- Reporting Settings ---
 MAX_REPORT_HISTORY = 10
-HELP_FILE_PATH = (
-    pathlib.Path(__file__).parent.parent / ".resources" / "tooltip_error.html"
-)
-HELP_FORMATS_FILE_PATH = (
-    pathlib.Path(__file__).parent.parent / ".resources" / "tooltip_formats.html"
-)
+
+
+def get_base_path():
+    """
+    Returns the base path for resources, handling both development (script)
+    and production (PyInstaller exe) environments.
+    """
+    if getattr(sys, "frozen", False):
+        # Running as compiled PyInstaller exe (unpacked to temp sys._MEIPASS)
+        return pathlib.Path(sys._MEIPASS)
+    else:
+        # Running as standard python script
+        return pathlib.Path(__file__).parent.parent
+
+
+# Define the base directory for resources
+BASE_DIR = get_base_path()
+
+# Update paths to use BASE_DIR
+HELP_FILE_PATH = BASE_DIR / ".resources" / "tooltip_error.html"
+HELP_FORMATS_FILE_PATH = BASE_DIR / ".resources" / "tooltip_formats.html"
+
 
 # --- Hardware Settings ---
 DEFAULT_CAMERA_INDEX = 0
