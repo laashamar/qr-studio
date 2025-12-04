@@ -111,6 +111,7 @@ class GeneratorTab(QWidget):
         self.summary_display.setMaximumHeight(80)
         # Install event filter to handle clicks
         self.summary_display.installEventFilter(self)
+        self.summary_display.viewport().installEventFilter(self)
         self.content_stack.addWidget(self.summary_display)
 
         input_form.addRow("Input:", self.content_stack)
@@ -208,9 +209,8 @@ class GeneratorTab(QWidget):
     def eventFilter(self, source, event):
         """Handle click events on the summary display."""
         if (
-            source == self.summary_display
-            and event.type() == QEvent.Type.MouseButtonRelease
-        ):
+            source == self.summary_display or source == self.summary_display.viewport()
+        ) and event.type() == QEvent.Type.MouseButtonRelease:
             self.open_input_dialog()
             return True
         return super().eventFilter(source, event)
@@ -376,7 +376,7 @@ class GeneratorTab(QWidget):
         worker.signals.result.connect(self.handle_save_success)
         worker.signals.error.connect(self.handle_worker_error)
         # Ensure button is re-enabled on finish
-        worker.signals.finished.connect(lambda: self.btn_save.setEnabled(True))
+        worker.signals.finished.connect(self.on_save_finished)
         self.threadpool.start(worker)
 
     @Slot(object)
@@ -400,6 +400,11 @@ class GeneratorTab(QWidget):
         """Opens the help HTML file in the default web browser."""
         url = QUrl.fromLocalFile(str(config.HELP_FILE_PATH))
         QDesktopServices.openUrl(url)
+
+    @Slot()
+    def on_save_finished(self):
+        """Re-enables the save button after the worker finishes."""
+        self.btn_save.setEnabled(True)
 
     @Slot()
     def open_help_formats_file(self):
