@@ -41,8 +41,9 @@ def test_reader_tab_ui_initialization(qtbot):
             assert widget.btn_stop.isEnabled() is False
             assert widget.camera_worker is None
             # Combo box is present but showing initial text and disabled
-            assert widget.camera_combo.currentText() == "Click Start to detect..."
+            assert widget.camera_combo.currentText() == "Click Scan to detect..."
             assert widget.camera_combo.isEnabled() is False
+            assert widget.btn_start.text() == "Scan for cameras"
 
 
 # Anchor: reader-tab-init-no-cache
@@ -60,9 +61,10 @@ def test_reader_tab_ui_initialization_no_cache(qtbot):
             qtbot.addWidget(widget)
 
             # Should not have autoscan text, but prompt to click start
-            assert widget.camera_combo.currentText() == "Click Start to detect..."
+            assert widget.camera_combo.currentText() == "Click Scan to detect..."
             assert widget.btn_start.isEnabled() is True  # Enabled so user can click it
             assert widget.camera_combo.isEnabled() is False
+            assert widget.btn_start.text() == "Scan for cameras"
 
 
 def mock_detector_worker_start(widget):
@@ -108,6 +110,9 @@ def test_reader_tab_start_stop_logic(mock_start_detection, qtbot):
     assert widget.camera_combo.isEnabled() is True
     assert widget.btn_start.isEnabled() is True
     assert widget.btn_stop.isEnabled() is False
+    assert (
+        widget.btn_start.text() == "Start Camera"
+    )  # Changed from "Scan" after detection
 
     # Mock the QThreadPool.start method to avoid real thread execution for CameraWorker
     with patch.object(widget.threadpool, "start") as mock_thread_start:
@@ -133,6 +138,7 @@ def test_reader_tab_start_stop_logic(mock_start_detection, qtbot):
         assert widget.btn_stop.isEnabled() is False
         assert widget.camera_combo.isEnabled() is True  # Re-enabled
         assert widget.lbl_feed.text() == "Camera Off"
+        assert widget.btn_start.text() == "Start Camera"
 
 
 # Anchor: reader-tab-handle-detection
@@ -317,3 +323,56 @@ def test_reader_tab_switch_camera(qtbot):
 
             # Verify camera start requested
             mock_start.assert_called_once()
+
+
+def test_reader_tab_start_camera_already_running(qtbot):
+    """Test that start_camera returns early if worker exists."""
+    with patch.object(ReaderTab, "start_camera_detection"):
+        widget = ReaderTab()
+        qtbot.addWidget(widget)
+
+        # Simulate running worker
+        widget.camera_worker = MagicMock()
+        widget.available_cameras = [("Cam 0", 0)]
+
+        with patch.object(widget.threadpool, "start") as mock_start:
+            widget.start_camera()
+            mock_start.assert_not_called()
+
+
+def test_reader_tab_handle_error_auto_recovery(qtbot):
+    """Test that 'Could not open camera' triggers re-scan."""
+    with patch.object(ReaderTab, "start_camera_detection") as mock_detect:
+        widget = ReaderTab()
+        qtbot.addWidget(widget)
+
+        # Patch stop_camera to avoid side effects
+        with patch.object(widget, "stop_camera"):
+            error_info = (Exception, "Could not open camera", "trace")
+            widget.handle_error(error_info)
+
+            # Should trigger detection
+            mock_detect.assert_called_once()
+            assert "Camera missing" in widget.lbl_feed.text()
+
+
+def test_reader_tab_handle_diagnostic_result_no_alternatives(qtbot):
+    """Test behavior when cameras exist but none are valid alternatives."""
+    with patch.object(ReaderTab, "start_camera_detection"):
+        widget = ReaderTab()
+        qtbot.addWidget(widget)
+        widget.feed_stack.setCurrentIndex(1)
+
+        # Current failed camera is 0
+        widget.camera_worker = MagicMock()
+        widget.camera_worker.camera_index = 0
+
+        # Report says only Camera 0 is available (weird case, but possible if glitch)
+        # or maybe Camera 0 is available but it just failed for us.
+        report = {0: {"available": True}}
+
+        widget.handle_diagnostic_result(report)
+
+        # Should show "Try restarting" message, not switch button
+        assert "Try restarting" in widget.error_widget.msg_label.text()
+        assert widget.error_widget.btn_switch.isVisible() is False
