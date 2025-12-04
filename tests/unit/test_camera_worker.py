@@ -48,7 +48,6 @@ def test_work_loop_frame_capture(mock_vision, mock_stream_cls, camera_worker, qt
     mock_vision.detect_qr.return_value = (None, None)
 
     # Watch for signals
-    # Watch for signals
     with qtbot.waitSignal(
         camera_worker.signals.frame_captured, timeout=1000
     ) as blocker:
