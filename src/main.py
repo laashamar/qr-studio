@@ -8,6 +8,7 @@ import sys
 
 from PySide6.QtWidgets import QApplication, QDialog
 
+from src import styles  # Import styles module
 from src.dialogs import SetupDialog
 from src.settings import SettingsManager
 from src.window import QRStudioWindow
@@ -22,6 +23,9 @@ def main():  # pragma: no cover
     which would block the test suite.
     """
     app = QApplication(sys.argv)
+
+    # Apply global stylesheet derived from farger.txt (Section 1)
+    app.setStyleSheet(styles.MAIN_APP_STYLESHEET)
 
     # First Run Check
     settings = SettingsManager()
