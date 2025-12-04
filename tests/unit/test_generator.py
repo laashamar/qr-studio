@@ -311,3 +311,17 @@ def test_summary_display_click(generator):
         )
         generator.eventFilter(generator.summary_display, event)
         mock_open.assert_called_once()
+
+
+def test_on_save_finished(generator):
+    """
+    Test that on_save_finished re-enables the save button.
+    """
+    # Simulate button being disabled (as it would be during save)
+    generator.btn_save.setEnabled(False)
+
+    # Call the slot
+    generator.on_save_finished()
+
+    # Verify button is re-enabled
+    assert generator.btn_save.isEnabled() is True
