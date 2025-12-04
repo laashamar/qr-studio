@@ -69,7 +69,7 @@ class ReaderTab(QWidget):
         else:
             # No cache: Wait for user action. Do NOT auto-scan.
             self.camera_combo.clear()
-            self.camera_combo.clear()
+
             self.camera_combo.addItem("Click Scan to detect...")
             self.camera_combo.setEnabled(False)
             self.btn_start.setEnabled(True)
@@ -165,7 +165,7 @@ class ReaderTab(QWidget):
             self.camera_combo.addItem("No cameras found")
             self.camera_combo.setEnabled(False)
             self.lbl_feed.setText("No cameras detected.")
-            self.lbl_feed.setText("No cameras detected.")
+
             self.btn_start.setEnabled(True)  # Allow retry
             self.btn_start.setText("Scan for cameras")
             self.pending_start = False
