@@ -60,3 +60,6 @@ poetry.lock
 QR-Studio.spec
 .resources/*.old
 .resources/*.png
+.resources/*.jpg
+.resources/qr2.html
+.resources/LICENSE.txt
