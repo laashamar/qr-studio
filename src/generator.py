@@ -208,6 +208,10 @@ class GeneratorTab(QWidget):
 
     def eventFilter(self, source, event):
         """Handle click events on the summary display."""
+        # Safety check for teardown/initialization states
+        if not hasattr(self, "summary_display"):
+            return super().eventFilter(source, event)
+
         if (
             source == self.summary_display or source == self.summary_display.viewport()
         ) and event.type() == QEvent.Type.MouseButtonRelease:
