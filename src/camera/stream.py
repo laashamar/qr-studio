@@ -232,18 +232,6 @@ class CameraStream:
         # Clear stream reference as well (defensive)
         self.stream = None
 
-        # Clear references to helper objects so they can be GC'd deterministically
-        self.reconnector = None
-        self.watchdog = None
-        self.fps_monitor = None
-
-        # Do not clear shared module logger; only drop the instance reference
-        # so per-instance references do not prevent GC of other attributes.
-        try:
-            self.logger = None
-        except Exception:
-            pass
-
         # Help garbage collector in tests
         gc.collect()
 

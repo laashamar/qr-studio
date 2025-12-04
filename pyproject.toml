@@ -58,6 +58,7 @@ minversion = "6.0"
 addopts = "-v --self-contained-html --html=report.html --cov=src --cov-report=term-missing --cov-report=html"
 testpaths = ["tests"]
 pythonpath = ["src"]
+filterwarnings = ["default"]
 
 [tool.coverage.run]
 source = ["src"]
