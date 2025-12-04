@@ -10,7 +10,23 @@
 
 QR Studio is a privacy-focused, feature-rich desktop application that eliminates the need for unreliable web-based QR code tools. Built with Python 3.12 and PySide6 (Qt), it provides blazingly fast QR code generation, real-time camera scanning, and static image analysis—all running locally on your machine.
 
+## 📥 Download & Installation
+
+For end-users, we provide pre-compiled binaries that **do not require Python** to be installed.
+
+### Option 1: Installer (Recommended)
+1. Download `QR-Studio-Setup.exe` from the [Releases](https://github.com/laashamar/qr-studio/releases) page.
+2. Run the installer and follow the on-screen instructions.
+3. Launch **QR Studio** from your Start Menu or Desktop shortcut.
+
+### Option 2: Portable Version
+1. Download `QR-Studio.exe` from the [Releases](https://github.com/laashamar/qr-studio/releases) page.
+2. Place the file anywhere on your computer (e.g., Desktop or a USB drive).
+3. Double-click `QR-Studio.exe` to run it instantly.
+
 ## ✨ Features
+
+![QR Studio Features](.resources/features_stack.png)
 
 ### 🎨 **QR Code Generator**
 
@@ -58,7 +74,7 @@ QR Studio is a privacy-focused, feature-rich desktop application that eliminates
 | **Code Quality** | Black 25.11 + Ruff 0.14 | Formatting and linting |
 | **Pre-commit** | pre-commit 4.5 | Automated quality checks |
 
-## 🚀 Quick Start
+## 🚀 Development Quick Start
 
 ### Prerequisites
 
