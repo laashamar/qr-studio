@@ -50,3 +50,8 @@ Desktop.ini
 # --- Antigravity Documentation ---
 ANTIGRAVITY_MANUAL.md
 ANTIGRAVITY_SETUP.md
+
+# --- Project Files ---
+full_crash_log.txt
+QR_Studio.code-workspace
+QR-Studio.spec
