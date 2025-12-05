@@ -1,3 +1,4 @@
+# src/camera/diagnostics.py
 """
 Camera diagnostics widget for error handling and camera testing.
 

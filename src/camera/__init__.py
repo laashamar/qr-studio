@@ -1,3 +1,4 @@
+# src/camera/__init__.py
 """Camera package public API exports."""
 
 from .detector import CameraDetectorWorker, CameraDetectorWorkerSignals

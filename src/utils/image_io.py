@@ -1,3 +1,9 @@
+# src/utils/image_io.py
+"""
+Utilities for image input/output operations.
+Handles saving QImages to buffers and other I/O tasks.
+"""
+
 from PySide6.QtCore import QBuffer, QIODevice
 from PySide6.QtGui import QImage
 
