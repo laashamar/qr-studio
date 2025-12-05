@@ -15,11 +15,13 @@ QR Studio is a privacy-focused, feature-rich desktop application that eliminates
 For end-users, we provide pre-compiled binaries that **do not require Python** to be installed.
 
 ### Option 1: Installer (Recommended)
+
 1. Download `QR-Studio-Setup.exe` from the [Releases](https://github.com/laashamar/qr-studio/releases) page.
 2. Run the installer and follow the on-screen instructions.
 3. Launch **QR Studio** from your Start Menu or Desktop shortcut.
 
 ### Option 2: Portable Version
+
 1. Download `QR-Studio.exe` from the [Releases](https://github.com/laashamar/qr-studio/releases) page.
 2. Place the file anywhere on your computer (e.g., Desktop or a USB drive).
 3. Double-click `QR-Studio.exe` to run it instantly.
