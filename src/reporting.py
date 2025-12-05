@@ -76,6 +76,12 @@ def generate_report_bundle(temp_report_path: Path, temp_cov_dir: Path) -> None:
     except Exception as e:
         logger.error(f"Failed to inject HTML navigation: {e}")
 
+    # 3b. Inject CSS into Coverage Report (Recursive)
+    try:
+        _inject_css_into_coverage(final_cov_dir)
+    except Exception as e:
+        logger.error(f"Failed to inject CSS into coverage report: {e}")
+
     # 4. Pruning (Cleanup)
     _prune_old_reports(app_data_dir / "reports")
 
@@ -210,3 +216,27 @@ def _prune_old_reports(reports_dir: Path) -> None:
 
     except Exception as e:
         logger.error(f"Error during pruning: {e}")
+
+
+def _inject_css_into_coverage(cov_dir: Path) -> None:
+    """
+    Recursively injects the global report CSS into all HTML files
+    in the coverage directory.
+    """
+    if not cov_dir.exists():
+        return
+
+    for html_file in cov_dir.rglob("*.html"):
+        try:
+            with open(html_file, "r", encoding="utf-8") as f:
+                soup = BeautifulSoup(f, "html.parser")
+
+            if soup.head:
+                style_tag = soup.new_tag("style")
+                style_tag.string = styles.REPORT_CSS
+                soup.head.append(style_tag)
+
+                with open(html_file, "w", encoding="utf-8") as f:
+                    f.write(str(soup))
+        except Exception as e:
+            logger.warning(f"Failed to inject CSS into {html_file.name}: {e}")

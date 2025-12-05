@@ -69,9 +69,11 @@ class ReaderTab(QWidget):
         else:
             # No cache: Wait for user action. Do NOT auto-scan.
             self.camera_combo.clear()
-            self.camera_combo.addItem("Click Start to detect...")
+
+            self.camera_combo.addItem("Click Scan to detect...")
             self.camera_combo.setEnabled(False)
             self.btn_start.setEnabled(True)
+            self.btn_start.setText("Scan for cameras")
 
     def init_ui(self):
         """Setup the user interface layout."""
@@ -112,7 +114,7 @@ class ReaderTab(QWidget):
         self.camera_combo.setEnabled(False)
         controls_layout.addWidget(self.camera_combo)
 
-        self.btn_start = QPushButton("Start Camera")
+        self.btn_start = QPushButton("Scan for cameras")
         self.btn_start.clicked.connect(self.start_camera)
         self.btn_start.setEnabled(False)  # Disabled until camera list found
 
@@ -163,7 +165,9 @@ class ReaderTab(QWidget):
             self.camera_combo.addItem("No cameras found")
             self.camera_combo.setEnabled(False)
             self.lbl_feed.setText("No cameras detected.")
+
             self.btn_start.setEnabled(True)  # Allow retry
+            self.btn_start.setText("Scan for cameras")
             self.pending_start = False
             return
 
@@ -185,9 +189,15 @@ class ReaderTab(QWidget):
             else:
                 self.camera_combo.setCurrentIndex(0)
 
-            self.start_camera()
+            # Do NOT auto-start. Just update UI to ready state.
+            self.lbl_feed.setText("Cameras found. Select one and click Start.")
+            self.btn_start.setText("Start Camera")
+            self.logger.info(
+                f"Camera detection complete. Found {len(camera_list)} devices."
+            )
         else:
             self.lbl_feed.setText("Ready to start camera.")
+            self.btn_start.setText("Start Camera")
             self.logger.info(
                 f"Camera detection complete. Found {len(camera_list)} devices."
             )
@@ -199,7 +209,7 @@ class ReaderTab(QWidget):
         if not self.available_cameras:
             self.lbl_feed.setText("Detecting cameras... Please wait.")
             self.btn_start.setEnabled(False)
-            self.pending_start = True  # Queue the start action
+            self.pending_start = True  # Queue the update action (not start)
             self.start_camera_detection()
             return
 
@@ -361,6 +371,7 @@ class ReaderTab(QWidget):
     def on_camera_stopped(self):
         """Resets UI when camera stops."""
         self.btn_start.setEnabled(True)
+        self.btn_start.setText("Start Camera")
         self.btn_stop.setEnabled(False)
         if self.available_cameras:
             self.camera_combo.setEnabled(True)

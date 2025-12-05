@@ -1,0 +1,22 @@
+{
+	"folders": [
+		{
+			"name": "QR_Studio",
+			"path": "."
+		}
+	],
+	"settings": {
+		"editor.formatOnSave": true,
+		"editor.defaultFormatter": "charliermarsh.ruff",
+		"files.eol": "\n",
+		"files.trimTrailingWhitespace": true,
+		"files.insertFinalNewline": true,
+		"[python]": {
+			"editor.codeActionsOnSave": {
+				"source.organizeImports": "explicit"
+			}
+		},
+		"terminal.integrated.defaultProfile.windows": "PowerShell",
+		"editor.codeActions.triggerOnFocusChange": true
+	}
+}
