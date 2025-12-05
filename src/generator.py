@@ -8,7 +8,6 @@ Delegates logic to background workers and retrieves constants from config.
 
 import time
 from typing import Any, Dict, Optional
-import time
 
 import segno
 from PySide6.QtCore import QEvent, Qt, QThreadPool, QUrl, Slot
@@ -256,9 +255,11 @@ class GeneratorTab(QWidget):
         if not dialog_class:
             return
 
-        dialog = dialog_class(parent=self, initial_data=self.raw_data)
+        dialog = dialog_class(parent=self)
+        if self.raw_data:
+            dialog.set_data(self.raw_data)  # type: ignore[attr-defined]
         if dialog.exec():
-            self.raw_data = dialog.get_data()
+            self.raw_data = dialog.get_data()  # type: ignore[attr-defined]
             self._update_summary_display()
             self.schedule_preview_refresh()
 
@@ -362,7 +363,6 @@ class GeneratorTab(QWidget):
         save_dir.mkdir(parents=True, exist_ok=True)
 
         # Generate filename with timestamp (nanoseconds for uniqueness)
-        import time
 
         timestamp = time.time_ns()
         filename = f"qr_{timestamp}.{fmt}"

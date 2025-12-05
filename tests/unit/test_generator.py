@@ -179,25 +179,25 @@ def test_save_qr(generator):
 def test_save_qr_svg(generator):
     """Test saving QR code as SVG format."""
     generator.current_qr = MagicMock()
-    
+
     # Set format to SVG (index 1)
     generator.format_combo.setCurrentIndex(1)
-    
+
     # Mock pathlib.Path.mkdir to avoid actual filesystem changes
     with patch("pathlib.Path.mkdir") as mock_mkdir:
         with patch("src.generator.QRSaverWorker") as MockWorker:
             with patch.object(generator.threadpool, "start") as mock_start:
-                with patch("PySide6.QtWidgets.QMessageBox.information") as mock_msg_box:
+                with patch("PySide6.QtWidgets.QMessageBox.information"):
                     generator.save_qr()
-                    
+
                     mock_mkdir.assert_called()
                     MockWorker.assert_called_once()
                     mock_start.assert_called_once()
-                    
+
                     # Verify SAVE_DIR_SVG is used (path should contain svg directory)
                     args = MockWorker.call_args[0]
                     assert str(config.SAVE_DIR_SVG) in args[1]
-                    
+
                     assert generator.btn_save.isEnabled() is False
 
 
