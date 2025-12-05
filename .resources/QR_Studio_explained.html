@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>QR Studio — Privacy-First QR Toolkit</title>
+  <style>
+    /* 1. FARGEPALETT FRA farger.txt */
+    :root {
+      /* Seksjon 1 */
+      --s1-1: #01000d; --s1-2: #0c0332; --s1-3: #0d093c; --s1-4: #1a134c;
+      --s1-5: #294ebb; --s1-6: #7a70a0; --s1-7: #c6bbdf; --s1-8: #faf9fb;
+
+      /* Seksjon 2 */
+      --s2-1: #01000c; --s2-2: #0b0331; --s2-3: #0d0638; --s2-4: #494364;
+      --s2-5: #827d97; --s2-6: #b5b1c5; --s2-7: #dfdce8; --s2-8: #fdfcfd;
+
+      /* Seksjon 3 */
+      --s3-1: #01000b; --s3-2: #0b032f; --s3-3: #0d0436; --s3-4: #10083c;
+      --s3-5: #50496c; --s3-6: #8e87a5; --s3-7: #c6c0d3; --s3-8: #fcfcfc;
+
+      /* Seksjon 10 */
+      --s10-1: #010112; --s10-2: #0a0733; --s10-3: #091549; --s10-4: #19236e;
+      --s10-5: #1770c3; --s10-6: #5e669b; --s10-7: #99a7d4; --s10-8: #e6edfa;
+
+      --font-main: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    /* 2. FULLSCREEN & LAYOUT SETUP */
+    html, body {
+      height: 100%;
+      width: 100%;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden; /* Forhindrer horisontal scroll */
+    }
+
+    body {
+      font-family: var(--font-main);
+      background-color: var(--s1-1);
+      background-image: radial-gradient(circle at 50% 0%, var(--s1-4), var(--s1-1) 80%);
+      background-attachment: fixed; /* Låser bakgrunnen ved scroll */
+      background-size: cover;
+      color: var(--s2-7);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* Fullscreen Toggle Button */
+    .fs-toggle {
+      position: absolute;
+      top: 1rem;
+      right: 1rem;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: var(--s2-6);
+      padding: 0.5rem 1rem;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.8rem;
+      backdrop-filter: blur(4px);
+      transition: all 0.2s;
+      z-index: 1000;
+    }
+
+    .fs-toggle:hover {
+      background: var(--s1-5);
+      color: white;
+      border-color: var(--s1-5);
+    }
+
+    h1, h2, h3 { margin: 0; font-weight: 700; letter-spacing: -0.02em; }
+    p { line-height: 1.6; color: var(--s2-6); }
+
+    /* 3. HEADER */
+    header {
+      text-align: center;
+      padding: 4rem 1rem 2rem;
+      max-width: 800px;
+      animation: fadeInDown 0.8s ease-out;
+    }
+
+    header h1 {
+      font-size: 2.5rem;
+      background: linear-gradient(90deg, var(--s1-8), var(--s1-6));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 1rem;
+    }
+
+    /* 4. KORT-LAYOUT */
+    .grid-container {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 2rem;
+      max-width: 1200px;
+      width: 90%;
+      margin: 2rem 0;
+    }
+
+    .card {
+      background: linear-gradient(180deg, rgba(12, 3, 50, 0.6), rgba(1, 0, 13, 0.8));
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 16px;
+      padding: 2rem;
+      position: relative;
+      backdrop-filter: blur(10px);
+      transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
+      overflow: hidden;
+      animation: fadeInUp 0.8s ease-out backwards;
+    }
+
+    .card:nth-child(1) { animation-delay: 0.1s; }
+    .card:nth-child(2) { animation-delay: 0.2s; }
+    .card:nth-child(3) { animation-delay: 0.3s; }
+
+    .card:hover { transform: translateY(-8px); }
+
+    .icon-box {
+      width: 60px;
+      height: 60px;
+      margin-bottom: 1.5rem;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.8rem;
+      box-shadow: 0 0 20px rgba(0,0,0,0.5);
+    }
+
+    /* Specific Card Styles */
+    .card.privacy { border-top: 1px solid var(--s1-5); }
+    .card.privacy:hover { box-shadow: 0 10px 40px -10px var(--s1-4); border-color: var(--s1-5); }
+    .card.privacy .icon-box { background: linear-gradient(135deg, var(--s1-4), var(--s1-2)); color: var(--s1-8); box-shadow: 0 0 15px var(--s1-5); }
+    .card.privacy h2 { color: var(--s1-8); }
+
+    .card.context { border-top: 1px solid var(--s2-5); }
+    .card.context:hover { box-shadow: 0 10px 40px -10px var(--s2-4); border-color: var(--s2-6); }
+    .card.context .icon-box { background: linear-gradient(135deg, var(--s2-4), var(--s2-2)); color: var(--s2-8); box-shadow: 0 0 15px var(--s2-5); }
+    .card.context h2 { color: var(--s2-8); }
+
+    .card.usability { border-top: 1px solid var(--s3-5); }
+    .card.usability:hover { box-shadow: 0 10px 40px -10px var(--s3-4); border-color: var(--s3-6); }
+    .card.usability .icon-box { background: linear-gradient(135deg, var(--s3-4), var(--s3-2)); color: var(--s3-8); box-shadow: 0 0 15px var(--s3-5); }
+    .card.usability h2 { color: var(--s3-8); }
+
+    ul { list-style: none; padding: 0; margin-top: 1.5rem; }
+    li { margin-bottom: 0.8rem; padding-left: 1.2rem; position: relative; font-size: 0.95rem; color: var(--s2-6); }
+    li::before { content: "•"; position: absolute; left: 0; font-weight: bold; }
+    .privacy li::before { color: var(--s1-5); }
+    .context li::before { color: var(--s2-5); }
+    .usability li::before { color: var(--s3-6); }
+
+    /* 5. SAMMENLIGNINGSTABELL */
+    .comparison-section {
+      width: 90%;
+      max-width: 900px;
+      margin: 4rem 0;
+      background: linear-gradient(180deg, var(--s10-2), var(--s10-1));
+      border-radius: 16px;
+      padding: 2rem;
+      border: 1px solid var(--s10-4);
+      animation: fadeInUp 1s ease-out 0.5s backwards;
+    }
+
+    .comparison-section h2 { text-align: center; margin-bottom: 2rem; color: var(--s10-7); }
+    table { width: 100%; border-collapse: collapse; }
+    th { text-align: left; padding: 1rem; color: var(--s10-7); border-bottom: 1px solid var(--s10-4); text-transform: uppercase; font-size: 0.8rem; letter-spacing: 1px; }
+    td { padding: 1rem; border-bottom: 1px solid rgba(255,255,255,0.05); color: var(--s2-6); }
+    .highlight { color: var(--s1-5); font-weight: 600; background: rgba(41, 78, 187, 0.1); padding: 0.2rem 0.5rem; border-radius: 4px; }
+
+    /* 6. FOOTER */
+    footer { margin-top: auto; padding: 3rem 1rem; text-align: center; color: var(--s2-5); font-size: 0.9rem; width: 100%; background: linear-gradient(0deg, var(--s1-2), transparent); }
+
+    @keyframes fadeInUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes fadeInDown { from { opacity: 0; transform: translateY(-20px); } to { opacity: 1; transform: translateY(0); } }
+    @media (max-width: 768px) { .grid-container { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+
+  <button class="fs-toggle" onclick="toggleFullScreen()">⛶ Fullscreen</button>
+
+  <header>
+    <h1>QR Studio</h1>
+    <p>Privacy-first, professional QR creation and scanning — fully local.</p>
+    <p style="font-size: 0.9rem; margin-top: 1rem; opacity: 0.8;">
+      While web-based QR tools often require uploading your data (posing privacy risks),
+      QR Studio processes everything on your device.
+    </p>
+  </header>
+
+  <main class="grid-container">
+    <article class="card privacy">
+      <div class="icon-box">🔒</div>
+      <h2>Privacy first</h2>
+      <p>Local-only processing keeps data private.</p>
+      <ul>
+        <li>Zero uploads: sensitive info stays private</li>
+        <li>No data leaves your machine</li>
+        <li>Risk reduction: no leaks, profiling, or retention issues</li>
+      </ul>
+    </article>
+
+    <article class="card context">
+      <div class="icon-box">📊</div>
+      <h2>Context</h2>
+      <p>Widespread QR adoption and the risk of web-based tools.</p>
+      <ul>
+        <li>Most online generators require uploads</li>
+        <li>Uploads expose sensitive data to third parties</li>
+        <li>QR Jobs surge globally in recent years</li>
+      </ul>
+    </article>
+
+    <article class="card usability">
+      <div class="icon-box">💻</div>
+      <h2>Usability & UX</h2>
+      <p>Responsive, reliable, and professional outputs.</p>
+      <ul>
+        <li>Non-blocking UI with threaded workers</li>
+        <li>Live preview updates instantly</li>
+        <li>Vector SVG + PNG for crisp results</li>
+        <li>Robust scanning with watchdog recovery</li>
+      </ul>
+    </article>
+  </main>
+
+  <section class="comparison-section">
+    <h2>QR Studio vs. Web-Based Tools</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Aspect</th>
+          <th>QR Studio</th>
+          <th>Web Tools</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Data handling</td>
+          <td><span class="highlight">Local-only</span></td>
+          <td>Requires uploads</td>
+        </tr>
+        <tr>
+          <td>Privacy</td>
+          <td><span class="highlight">Guaranteed</span></td>
+          <td>Unclear retention</td>
+        </tr>
+        <tr>
+          <td>Responsiveness</td>
+          <td>Non-blocking UI</td>
+          <td>Server latency</td>
+        </tr>
+        <tr>
+          <td>Output quality</td>
+          <td>SVG + PNG</td>
+          <td>Depends on service</td>
+        </tr>
+        <tr>
+          <td>Reliability</td>
+          <td>Watchdog recovery</td>
+          <td>Server uptime</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <footer>
+    <p>QR Studio is a secure box that never leaves your desk — privacy and usability combined.</p>
+    <p>Local-first design · No data leaves your device</p>
+  </footer>
+
+  <script>
+    function toggleFullScreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(err => {
+          console.log(`Error attempting to enable fullscreen: ${err.message}`);
+        });
+      } else {
+        if (document.exitFullscreen) {
+          document.exitFullscreen();
+        }
+      }
+    }
+  </script>
+
+</body>
+</html>
