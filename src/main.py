@@ -8,8 +8,13 @@ import sys
 
 from PySide6.QtWidgets import QApplication, QDialog
 
-from src import styles  # Import styles module
+from src import (
+    config,
+    styles,  # Import styles module
+)
 from src.dialogs import SetupDialog
+from src.services.license_storage import get_license_key
+from src.services.license_validator import validate_license
 from src.settings import SettingsManager
 from src.window import QRStudioWindow
 
@@ -26,6 +31,13 @@ def main():  # pragma: no cover
 
     # Apply global stylesheet derived from farger.txt (Section 1)
     app.setStyleSheet(styles.MAIN_APP_STYLESHEET)
+
+    # License Check
+    key = get_license_key()
+    if validate_license(key):
+        config.IS_PRO_VERSION = True
+    else:
+        config.IS_PRO_VERSION = False
 
     # First Run Check
     settings = SettingsManager()

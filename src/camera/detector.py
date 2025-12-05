@@ -1,3 +1,4 @@
+# src/camera/detector.py
 """
 Camera detection worker for enumerating available cameras.
 
