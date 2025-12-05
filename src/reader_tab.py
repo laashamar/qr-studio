@@ -1,3 +1,4 @@
+# src/reader_tab.py
 """
 Reader Tab UI for QR Studio.
 

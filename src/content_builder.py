@@ -1,3 +1,4 @@
+# src/content_builder.py
 """
 Content builders for non-text QR types.
 
