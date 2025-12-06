@@ -312,3 +312,74 @@ class SetupDialog(QWizard):
         selected_codes = sorted(list(set(selected_codes)))  # Remove duplicates and sort
 
         return {"default_country": residence, "country_codes": selected_codes}
+
+
+class LicenseActivationDialog(QDialog):
+    """
+    Dialog for entering and validating license keys to activate premium features.
+    """
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Activate Premium Features")
+        self.setModal(True)
+        self.setMinimumWidth(400)
+        
+        self.layout = QVBoxLayout(self)
+        
+        # Instructions
+        instructions = QLabel(
+            "Enter your license key to unlock premium features:\n"
+            "• Wi-Fi QR codes\n"
+            "• vCard contact QR codes\n"
+            "• High error correction levels (Q, H)\n"
+            "• SVG export format"
+        )
+        instructions.setWordWrap(True)
+        self.layout.addWidget(instructions)
+        
+        # License key input
+        self.form_layout = QFormLayout()
+        self.license_input = QLineEdit()
+        self.license_input.setPlaceholderText("email|signature")
+        self.form_layout.addRow("License Key:", self.license_input)
+        self.layout.addLayout(self.form_layout)
+        
+        # Buttons
+        self.button_box = QDialogButtonBox(
+            QDialogButtonBox.Ok | QDialogButtonBox.Cancel
+        )
+        self.button_box.accepted.connect(self.validate_and_accept)
+        self.button_box.rejected.connect(self.reject)
+        self.layout.addWidget(self.button_box)
+        
+        self._license_key = ""
+
+    def validate_and_accept(self):
+        """Validate the license key before accepting."""
+        from src.services.license_validator import validate_license
+        
+        license_key = self.license_input.text().strip()
+        
+        if not license_key:
+            QMessageBox.warning(
+                self,
+                "Invalid License",
+                "Please enter a license key."
+            )
+            return
+        
+        if validate_license(license_key):
+            self._license_key = license_key
+            self.accept()
+        else:
+            QMessageBox.critical(
+                self,
+                "Invalid License",
+                "The license key you entered is invalid.\n"
+                "Please check and try again."
+            )
+
+    def get_license_key(self) -> str:
+        """Get the validated license key."""
+        return self._license_key

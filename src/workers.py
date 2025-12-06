@@ -68,6 +68,7 @@ class QRGeneratorWorker(SafeRunnable):
 class QRSaverWorker(SafeRunnable):
     """
     Worker thread for saving QR codes to disk (I/O operation).
+    Supports both free formats (PNG) and premium formats (SVG) when activated.
     """
 
     def __init__(
@@ -83,7 +84,28 @@ class QRSaverWorker(SafeRunnable):
     def work(self):
         """
         Executes the file save operation.
+        Checks for premium format handlers (e.g., SVG) if needed.
         """
+        # Determine format from file extension
+        file_extension = self.file_path.split(".")[-1].lower()
+        
+        # Check if this is a premium format that needs special handling
+        if file_extension == "svg":
+            # Try to use premium SVG handler if available
+            try:
+                # Check if premium_io module is already loaded
+                import sys
+                if ".premium.premium_io" in sys.modules:
+                    premium_io = sys.modules[".premium.premium_io"]
+                    handler = premium_io.get_format_handler("svg")
+                    if handler:
+                        handler(self.qr_object, self.file_path, self.scale, self.border)
+                        self.signals.result.emit(self.file_path)
+                        return
+            except (ImportError, AttributeError):
+                pass  # Premium package not available, fall through to default
+        
+        # Default save operation (works for PNG and other formats)
         self.qr_object.save(
             self.file_path,
             scale=self.scale,
