@@ -16,7 +16,7 @@ from src.logging_service import QRLogger
 class FeatureManager(QObject):
     """
     Singleton service for managing premium feature activation.
-    
+
     Signals:
         premium_activated: Emitted when premium features are successfully activated
     """
@@ -47,7 +47,7 @@ class FeatureManager(QObject):
     def activate_premium(self) -> bool:
         """
         Activate premium features by importing and initializing the .premium package.
-        
+
         Returns:
             True if activation was successful, False otherwise
         """
@@ -61,55 +61,59 @@ class FeatureManager(QObject):
             import importlib.util
             import sys
             from pathlib import Path
-            
+
             # Locate the .premium package at the root level
             root_path = Path(__file__).parent.parent.parent
             premium_path = root_path / ".premium"
-            
+
             if not premium_path.exists():
                 raise ImportError(".premium package not found")
-            
+
             # Add premium package to sys.path temporarily
             if str(root_path) not in sys.path:
                 sys.path.insert(0, str(root_path))
-            
+
             # Now we can import .premium as a package
             # Import __init__ first to make it a package
             premium_init_path = premium_path / "__init__.py"
-            spec_init = importlib.util.spec_from_file_location(".premium", premium_init_path)
+            spec_init = importlib.util.spec_from_file_location(
+                ".premium", premium_init_path
+            )
             if spec_init and spec_init.loader:
                 premium_pkg = importlib.util.module_from_spec(spec_init)
                 sys.modules[".premium"] = premium_pkg
                 spec_init.loader.exec_module(premium_pkg)
-            
+
             # Now import the loader module
             loader_path = premium_path / "loader.py"
-            spec = importlib.util.spec_from_file_location(".premium.loader", loader_path)
+            spec = importlib.util.spec_from_file_location(
+                ".premium.loader", loader_path
+            )
             if spec and spec.loader:
                 loader_module = importlib.util.module_from_spec(spec)
                 sys.modules[".premium.loader"] = loader_module
                 spec.loader.exec_module(loader_module)
-                
+
                 # Initialize premium features (registers builders and handlers)
                 loader_module.initialize()
             else:
                 raise ImportError("Failed to load .premium.loader module")
-            
+
             # Update global state
             config.IS_PRO_VERSION = True
             self._premium_active = True
-            
+
             # Emit signal to notify UI components
             self.premium_activated.emit()
-            
-            self.logger.info("[FEATURE_MANAGER] Premium features activated successfully")
+
+            self.logger.info(
+                "[FEATURE_MANAGER] Premium features activated successfully"
+            )
             return True
 
         except ImportError as e:
             # Premium package not found - this is expected in free version
-            self.logger.warning(
-                f"[FEATURE_MANAGER] Premium package not available: {e}"
-            )
+            self.logger.warning(f"[FEATURE_MANAGER] Premium package not available: {e}")
             return False
         except Exception as e:
             # Unexpected error during activation

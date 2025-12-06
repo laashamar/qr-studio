@@ -88,13 +88,14 @@ class QRSaverWorker(SafeRunnable):
         """
         # Determine format from file extension
         file_extension = self.file_path.split(".")[-1].lower()
-        
+
         # Check if this is a premium format that needs special handling
         if file_extension == "svg":
             # Try to use premium SVG handler if available
             try:
                 # Check if premium_io module is already loaded
                 import sys
+
                 if ".premium.premium_io" in sys.modules:
                     premium_io = sys.modules[".premium.premium_io"]
                     handler = premium_io.get_format_handler("svg")
@@ -104,7 +105,7 @@ class QRSaverWorker(SafeRunnable):
                         return
             except (ImportError, AttributeError):
                 pass  # Premium package not available, fall through to default
-        
+
         # Default save operation (works for PNG and other formats)
         self.qr_object.save(
             self.file_path,
