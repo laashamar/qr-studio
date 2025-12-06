@@ -94,8 +94,6 @@ class QRSaverWorker(SafeRunnable):
             # Try to use premium SVG handler if available
             try:
                 # Check if premium_io module is already loaded
-                import sys
-
                 if ".premium.premium_io" in sys.modules:
                     premium_io = sys.modules[".premium.premium_io"]
                     handler = premium_io.get_format_handler("svg")
