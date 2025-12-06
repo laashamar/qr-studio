@@ -461,3 +461,58 @@ def test_unlocked_features_work_without_dialog(generator):
     with patch.object(generator, "_show_activation_dialog") as mock_dialog:
         generator.format_combo.setCurrentIndex(0)  # PNG at index 0
         mock_dialog.assert_not_called()
+
+
+# --- Additional Coverage Tests ---
+
+
+def test_on_error_level_changed(generator):
+    """Test that changing error level triggers preview refresh."""
+    # Set some content first
+    generator.text_input.setPlainText("Test content")
+    generator.current_qr = MagicMock()  # Simulate existing QR
+
+    with patch.object(generator, "schedule_preview_refresh") as mock_refresh:
+        # Call the method directly (not via signal to avoid Qt event loop issues)
+        generator._on_error_level_changed(1)
+
+        # Verify preview refresh was triggered
+        mock_refresh.assert_called_once()
+
+
+def test_reset_fields(generator):
+    """Test that reset_fields clears all input fields."""
+    # Set up state with data (but don't change type_combo as it triggers signals)
+    generator.text_input.setPlainText("Some text")
+    generator.raw_data = {"key": "value"}
+    generator.current_qr = MagicMock()
+    generator.btn_save.setEnabled(True)
+
+    # Call reset_fields
+    generator.reset_fields()
+
+    # Verify all fields are reset
+    assert generator.text_input.toPlainText() == ""
+    assert generator.type_combo.currentIndex() == 0  # Should stay at or return to 0
+    assert generator.raw_data is None  # reset_fields sets to None, not {}
+    assert generator.current_qr is None
+    assert generator.btn_save.isEnabled() is False
+    assert generator.lbl_preview.pixmap().isNull()  # Check if pixmap is null/empty
+    assert generator.summary_display.toPlainText() == ""
+
+
+def test_show_activation_dialog(generator):
+    """Test that activation dialog is shown and handled correctly."""
+    from PySide6.QtWidgets import QDialog
+
+    # Mock the LicenseActivationDialog
+    with patch("src.dialogs.LicenseActivationDialog") as MockDialog:
+        mock_dialog_instance = MockDialog.return_value
+        mock_dialog_instance.exec.return_value = QDialog.DialogCode.Rejected
+
+        # Call the method
+        generator._show_activation_dialog()
+
+        # Verify dialog was created and shown
+        MockDialog.assert_called_once()
+        mock_dialog_instance.exec.assert_called_once()
