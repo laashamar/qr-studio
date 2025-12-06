@@ -63,41 +63,49 @@ class FeatureManager(QObject):
             from pathlib import Path
 
             # Locate the .premium package at the root level
-            root_path = Path(__file__).parent.parent.parent
+            # Use resolve() and parents[2] for clearer path navigation
+            root_path = Path(__file__).resolve().parents[2]
             premium_path = root_path / ".premium"
 
             if not premium_path.exists():
                 raise ImportError(".premium package not found")
 
             # Add premium package to sys.path temporarily
+            path_was_added = False
             if str(root_path) not in sys.path:
                 sys.path.insert(0, str(root_path))
+                path_was_added = True
 
-            # Now we can import .premium as a package
-            # Import __init__ first to make it a package
-            premium_init_path = premium_path / "__init__.py"
-            spec_init = importlib.util.spec_from_file_location(
-                ".premium", premium_init_path
-            )
-            if spec_init and spec_init.loader:
-                premium_pkg = importlib.util.module_from_spec(spec_init)
-                sys.modules[".premium"] = premium_pkg
-                spec_init.loader.exec_module(premium_pkg)
+            try:
+                # Now we can import .premium as a package
+                # Import __init__ first to make it a package
+                premium_init_path = premium_path / "__init__.py"
+                spec_init = importlib.util.spec_from_file_location(
+                    ".premium", premium_init_path
+                )
+                if spec_init and spec_init.loader:
+                    premium_pkg = importlib.util.module_from_spec(spec_init)
+                    sys.modules[".premium"] = premium_pkg
+                    spec_init.loader.exec_module(premium_pkg)
 
-            # Now import the loader module
-            loader_path = premium_path / "loader.py"
-            spec = importlib.util.spec_from_file_location(
-                ".premium.loader", loader_path
-            )
-            if spec and spec.loader:
-                loader_module = importlib.util.module_from_spec(spec)
-                sys.modules[".premium.loader"] = loader_module
-                spec.loader.exec_module(loader_module)
+                # Now import the loader module
+                loader_path = premium_path / "loader.py"
+                spec = importlib.util.spec_from_file_location(
+                    ".premium.loader", loader_path
+                )
+                if spec and spec.loader:
+                    loader_module = importlib.util.module_from_spec(spec)
+                    sys.modules[".premium.loader"] = loader_module
+                    spec.loader.exec_module(loader_module)
 
-                # Initialize premium features (registers builders and handlers)
-                loader_module.initialize()
-            else:
-                raise ImportError("Failed to load .premium.loader module")
+                    # Initialize premium features (registers builders and handlers)
+                    loader_module.initialize()
+                else:
+                    raise ImportError("Failed to load .premium.loader module")
+            finally:
+                # Clean up sys.path if we added to it
+                if path_was_added and str(root_path) in sys.path:
+                    sys.path.remove(str(root_path))
 
             # Update global state
             config.IS_PRO_VERSION = True
