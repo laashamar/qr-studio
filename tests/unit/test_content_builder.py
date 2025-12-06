@@ -5,27 +5,35 @@ from src import config
 from src.content_builder import CONTENT_BUILDERS
 
 
-def test_wifi_builder_uses_helpers():
-    builder = CONTENT_BUILDERS[config.QR_TYPE_WIFI]
-    data = {"ssid": "MyWifi", "password": "123", "encryption": "WPA"}
-    with patch(
-        "src.content_builder.helpers.make_wifi_data",
-        return_value="WIFI:S:MyWifi;T:WPA;P:123;;",
-    ) as mock_wifi:
-        content = builder.build(data)
-        assert content.startswith("WIFI:")
-        mock_wifi.assert_called_once_with(ssid="MyWifi", password="123", security="WPA")
+def test_wifi_builder_not_available_by_default():
+    """WiFi builder should not be available in free version."""
+    from src.content_builder import has_builder
+    assert not has_builder(config.QR_TYPE_WIFI)
 
 
-def test_vcard_builder_uses_helpers():
-    builder = CONTENT_BUILDERS[config.QR_TYPE_VCARD]
-    data = {"name": "Ada", "email": "a@b.com", "phone": "123"}
-    with patch(
-        "src.content_builder.helpers.make_vcard_data", return_value="VCARD:DUMMY"
-    ) as mock_vc:
-        content = builder.build(data)
-        assert content == "VCARD:DUMMY"
-        mock_vc.assert_called_once()
+def test_vcard_builder_not_available_by_default():
+    """vCard builder should not be available in free version."""
+    from src.content_builder import has_builder
+    assert not has_builder(config.QR_TYPE_VCARD)
+
+
+def test_dynamic_builder_registration():
+    """Test that builders can be registered dynamically."""
+    from src.content_builder import register_builder, get_builder, has_builder
+    
+    # Create a dummy builder
+    class DummyBuilder:
+        def build(self, data):
+            return "dummy_content"
+    
+    # Register it
+    register_builder("test_type", DummyBuilder())
+    
+    # Verify it's available
+    assert has_builder("test_type")
+    builder = get_builder("test_type")
+    assert builder is not None
+    assert builder.build({}) == "dummy_content"
 
 
 def test_email_builder_happy_path():

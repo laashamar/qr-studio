@@ -399,8 +399,15 @@ class GeneratorTab(QWidget):
         """Handle QR type change."""
         # Remove lock emoji if present
         item_text = self.type_combo.currentText()
+        if not item_text:
+            return  # No item selected
+        
         clean_text = item_text.replace("🔒 ", "")
-        qr_type_key = config.QR_TYPES[clean_text]["id"]
+        type_info = config.QR_TYPES.get(clean_text)
+        if not type_info:
+            return  # Invalid type
+        
+        qr_type_key = type_info["id"]
 
         # Reset state
         self.current_qr = None
@@ -429,8 +436,16 @@ class GeneratorTab(QWidget):
     @Slot()
     def open_input_dialog(self):
         """Open the appropriate input dialog for the selected QR type."""
-        clean_text = self.type_combo.currentText().replace("🔒 ", "")
-        qr_type_key = config.QR_TYPES[clean_text]["id"]
+        item_text = self.type_combo.currentText()
+        if not item_text:
+            return
+        
+        clean_text = item_text.replace("🔒 ", "")
+        type_info = config.QR_TYPES.get(clean_text)
+        if not type_info:
+            return
+        
+        qr_type_key = type_info["id"]
         dialog_class = dialogs.get_dialog_class(qr_type_key)
 
         if not dialog_class:
@@ -461,8 +476,16 @@ class GeneratorTab(QWidget):
     @Slot()
     def schedule_preview_refresh(self):
         """Prepares parameters and starts the async worker to generate the QR code."""
-        clean_text = self.type_combo.currentText().replace("🔒 ", "")
-        qr_type_key = config.QR_TYPES[clean_text]["id"]
+        item_text = self.type_combo.currentText()
+        if not item_text:
+            return
+        
+        clean_text = item_text.replace("🔒 ", "")
+        type_info = config.QR_TYPES.get(clean_text)
+        if not type_info:
+            return
+        
+        qr_type_key = type_info["id"]
         content = None
 
         # Determine content based on type
