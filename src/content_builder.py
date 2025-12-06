@@ -76,10 +76,10 @@ CONTENT_BUILDERS = {
 def register_builder(key: str, builder: Builder):
     """
     Register a content builder dynamically.
-    
+
     This allows premium features to register their builders at runtime
     when activated via a valid license.
-    
+
     Args:
         key: Builder key (e.g., config.QR_TYPE_WIFI)
         builder: Builder instance implementing the Builder protocol
@@ -90,10 +90,10 @@ def register_builder(key: str, builder: Builder):
 def get_builder(key: str) -> Builder | None:
     """
     Get a registered content builder.
-    
+
     Args:
         key: Builder key (e.g., config.QR_TYPE_WIFI)
-    
+
     Returns:
         Builder instance or None if not registered
     """
@@ -103,10 +103,10 @@ def get_builder(key: str) -> Builder | None:
 def has_builder(key: str) -> bool:
     """
     Check if a content builder is registered.
-    
+
     Args:
         key: Builder key (e.g., config.QR_TYPE_WIFI)
-    
+
     Returns:
         True if builder is registered, False otherwise
     """

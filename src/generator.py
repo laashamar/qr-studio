@@ -84,23 +84,23 @@ class GeneratorTab(QWidget):
     def _connect_feature_manager(self):
         """Connect to FeatureManager signals for premium activation."""
         from src.services.feature_manager import get_feature_manager
-        
+
         feature_manager = get_feature_manager()
         feature_manager.premium_activated.connect(self._on_premium_activated)
 
     def _on_premium_activated(self):
         """Handle premium features activation - refresh UI to remove locks."""
         self._refresh_ui_locks()
-        
+
     def _refresh_ui_locks(self):
         """Refresh combo box items to show/hide lock icons based on premium status."""
         # Store current selection
         current_text = self.type_combo.currentText()
-        
+
         # Clear and rebuild combo box items
         self.type_combo.blockSignals(True)
         self.type_combo.clear()
-        
+
         for display_name, type_info in config.QR_TYPES.items():
             is_premium = type_info.get("premium", False)
             if is_premium and not config.IS_PRO_VERSION:
@@ -108,56 +108,56 @@ class GeneratorTab(QWidget):
                 self.type_combo.addItem(f"🔒 {display_name}")
             else:
                 self.type_combo.addItem(display_name)
-        
+
         # Restore selection or default to first item
         index = self.type_combo.findText(current_text)
         if index >= 0:
             self.type_combo.setCurrentIndex(index)
         else:
             self.type_combo.setCurrentIndex(0)
-        
+
         self.type_combo.blockSignals(False)
-        
+
         # Also refresh error level combo
         current_error = self.error_combo.currentText()
         self.error_combo.blockSignals(True)
         self.error_combo.clear()
-        
+
         for display_name, level_info in config.QR_ERROR_LEVELS.items():
             is_premium = level_info.get("premium", False)
             if is_premium and not config.IS_PRO_VERSION:
                 self.error_combo.addItem(f"🔒 {display_name}")
             else:
                 self.error_combo.addItem(display_name)
-        
+
         # Restore selection or default
         index = self.error_combo.findText(current_error)
         if index >= 0:
             self.error_combo.setCurrentIndex(index)
         else:
             self.error_combo.setCurrentIndex(config.DEFAULT_ERROR_LEVEL_INDEX)
-        
+
         self.error_combo.blockSignals(False)
-        
+
         # Refresh format combo
         current_format = self.format_combo.currentText()
         self.format_combo.blockSignals(True)
         self.format_combo.clear()
-        
+
         for display_name, format_info in config.OUTPUT_FORMATS.items():
             is_premium = format_info.get("premium", False)
             if is_premium and not config.IS_PRO_VERSION:
                 self.format_combo.addItem(f"🔒 {display_name}")
             else:
                 self.format_combo.addItem(display_name)
-        
+
         # Restore selection or default to first
         index = self.format_combo.findText(current_format)
         if index >= 0:
             self.format_combo.setCurrentIndex(index)
         else:
             self.format_combo.setCurrentIndex(0)
-        
+
         self.format_combo.blockSignals(False)
 
     def _create_input_area(self) -> QGroupBox:
@@ -308,18 +308,18 @@ class GeneratorTab(QWidget):
     def _on_type_selection_changed(self, index: int):
         """Intercept type selection to check for locked premium features."""
         item_text = self.type_combo.itemText(index)
-        
+
         # Check if this is a locked item (starts with lock emoji)
         if item_text.startswith("🔒"):
             # Block the change and revert to last valid selection
             self.type_combo.blockSignals(True)
             self.type_combo.setCurrentIndex(self._last_valid_type_index)
             self.type_combo.blockSignals(False)
-            
+
             # Show activation dialog
             self._show_activation_dialog()
             return
-        
+
         # Valid selection - update tracking and proceed
         self._last_valid_type_index = index
         self.on_type_changed()
@@ -327,18 +327,18 @@ class GeneratorTab(QWidget):
     def _on_error_level_changed(self, index: int):
         """Intercept error level selection to check for locked premium features."""
         item_text = self.error_combo.itemText(index)
-        
+
         # Check if this is a locked item (starts with lock emoji)
         if item_text.startswith("🔒"):
             # Block the change and revert to last valid selection
             self.error_combo.blockSignals(True)
             self.error_combo.setCurrentIndex(self._last_valid_error_index)
             self.error_combo.blockSignals(False)
-            
+
             # Show activation dialog
             self._show_activation_dialog()
             return
-        
+
         # Valid selection - update tracking and proceed
         self._last_valid_error_index = index
         self.schedule_preview_refresh()
@@ -346,18 +346,18 @@ class GeneratorTab(QWidget):
     def _on_format_changed(self, index: int):
         """Intercept format selection to check for locked premium features."""
         item_text = self.format_combo.itemText(index)
-        
+
         # Check if this is a locked item (starts with lock emoji)
         if item_text.startswith("🔒"):
             # Block the change and revert to last valid selection
             self.format_combo.blockSignals(True)
             self.format_combo.setCurrentIndex(self._last_valid_format_index)
             self.format_combo.blockSignals(False)
-            
+
             # Show activation dialog
             self._show_activation_dialog()
             return
-        
+
         # Valid selection - update tracking
         self._last_valid_format_index = index
 
@@ -365,12 +365,12 @@ class GeneratorTab(QWidget):
         """Show the license activation dialog."""
         from src.services.feature_manager import get_feature_manager
         from src.services.license_storage import set_license_key
-        
+
         dialog = dialogs.LicenseActivationDialog(parent=self)
-        
+
         if dialog.exec():
             license_key = dialog.get_license_key()
-            
+
             # Save license to disk
             if set_license_key(license_key):
                 # Activate premium features
@@ -380,19 +380,17 @@ class GeneratorTab(QWidget):
                         self,
                         "Premium Activated",
                         "Premium features have been activated successfully!\n"
-                        "You now have access to all premium features."
+                        "You now have access to all premium features.",
                     )
                 else:
                     QMessageBox.warning(
                         self,
                         "Activation Failed",
-                        "Failed to activate premium features. Please contact support."
+                        "Failed to activate premium features. Please contact support.",
                     )
             else:
                 QMessageBox.warning(
-                    self,
-                    "Save Failed",
-                    "Failed to save license key. Please try again."
+                    self, "Save Failed", "Failed to save license key. Please try again."
                 )
 
     def on_type_changed(self):
@@ -401,12 +399,12 @@ class GeneratorTab(QWidget):
         item_text = self.type_combo.currentText()
         if not item_text:
             return  # No item selected
-        
+
         clean_text = item_text.replace("🔒 ", "")
         type_info = config.QR_TYPES.get(clean_text)
         if not type_info:
             return  # Invalid type
-        
+
         qr_type_key = type_info["id"]
 
         # Reset state
@@ -439,12 +437,12 @@ class GeneratorTab(QWidget):
         item_text = self.type_combo.currentText()
         if not item_text:
             return
-        
+
         clean_text = item_text.replace("🔒 ", "")
         type_info = config.QR_TYPES.get(clean_text)
         if not type_info:
             return
-        
+
         qr_type_key = type_info["id"]
         dialog_class = dialogs.get_dialog_class(qr_type_key)
 
@@ -479,12 +477,12 @@ class GeneratorTab(QWidget):
         item_text = self.type_combo.currentText()
         if not item_text:
             return
-        
+
         clean_text = item_text.replace("🔒 ", "")
         type_info = config.QR_TYPES.get(clean_text)
         if not type_info:
             return
-        
+
         qr_type_key = type_info["id"]
         content = None
 
@@ -508,7 +506,11 @@ class GeneratorTab(QWidget):
         # Retrieve settings from UI
         selected_label = self.error_combo.currentText().replace("🔒 ", "")
         error_level_info = config.QR_ERROR_LEVELS.get(selected_label, {"value": "M"})
-        error_level = error_level_info["value"] if isinstance(error_level_info, dict) else error_level_info
+        error_level = (
+            error_level_info["value"]
+            if isinstance(error_level_info, dict)
+            else error_level_info
+        )
         scale = self.scale_spin.value()
         border = self.border_spin.value()
 

@@ -8,27 +8,29 @@ from src.content_builder import CONTENT_BUILDERS
 def test_wifi_builder_not_available_by_default():
     """WiFi builder should not be available in free version."""
     from src.content_builder import has_builder
+
     assert not has_builder(config.QR_TYPE_WIFI)
 
 
 def test_vcard_builder_not_available_by_default():
     """vCard builder should not be available in free version."""
     from src.content_builder import has_builder
+
     assert not has_builder(config.QR_TYPE_VCARD)
 
 
 def test_dynamic_builder_registration():
     """Test that builders can be registered dynamically."""
-    from src.content_builder import register_builder, get_builder, has_builder
-    
+    from src.content_builder import get_builder, has_builder, register_builder
+
     # Create a dummy builder
     class DummyBuilder:
         def build(self, data):
             return "dummy_content"
-    
+
     # Register it
     register_builder("test_type", DummyBuilder())
-    
+
     # Verify it's available
     assert has_builder("test_type")
     builder = get_builder("test_type")
