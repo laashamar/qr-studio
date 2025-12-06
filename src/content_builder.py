@@ -6,10 +6,11 @@ Each builder is stateless and responsible for producing a content string
 that QR generation workers can consume.
 
 Design goals:
-- Single responsibility per builder (WiFi, vCard, Email, Phone, SMS)
+- Single responsibility per builder (Email, Phone, SMS)
 - No coupling to UI or dialogs; builders accept plain dicts
 - Use segno.helpers where appropriate; maintain email fallback behavior
 - Expose registry CONTENT_BUILDERS keyed by config.QR_TYPE_*
+- Support dynamic registration for premium features (WiFi, vCard)
 """
 
 from __future__ import annotations
@@ -24,30 +25,6 @@ from src import config
 class Builder(Protocol):
     def build(self, data: Dict[str, str]) -> str:  # pragma: no cover - Protocol
         ...
-
-
-class WiFiContentBuilder:
-    """Builds Wi-Fi QR content using segno.helpers.make_wifi_data."""
-
-    def build(self, data: Dict[str, str]) -> str:
-        ssid = data["ssid"]
-        password = data["password"]
-        encryption = data.get("encryption")
-        security = encryption if encryption and encryption != "nopass" else None
-        return helpers.make_wifi_data(ssid=ssid, password=password, security=security)
-
-
-class VCardContentBuilder:
-    """Builds vCard QR content using segno.helpers.make_vcard_data."""
-
-    def build(self, data: Dict[str, str]) -> str:
-        name = data["name"]
-        return helpers.make_vcard_data(
-            name=name,
-            displayname=name,
-            email=data.get("email"),
-            phone=data.get("phone"),
-        )
 
 
 class EmailContentBuilder:
@@ -87,12 +64,53 @@ class SMSContentBuilder:
         return f"sms:{phone}?body={message}"
 
 
+# Free features registry (Email, Phone, SMS)
+# Premium features (WiFi, vCard) are registered dynamically when activated
 CONTENT_BUILDERS = {
-    config.QR_TYPE_WIFI: WiFiContentBuilder(),
-    config.QR_TYPE_VCARD: VCardContentBuilder(),
     config.QR_TYPE_EMAIL: EmailContentBuilder(),
     config.QR_TYPE_PHONE: PhoneContentBuilder(),
     config.QR_TYPE_SMS: SMSContentBuilder(),
 }
 
-__all__ = ["CONTENT_BUILDERS"]
+
+def register_builder(key: str, builder: Builder):
+    """
+    Register a content builder dynamically.
+    
+    This allows premium features to register their builders at runtime
+    when activated via a valid license.
+    
+    Args:
+        key: Builder key (e.g., config.QR_TYPE_WIFI)
+        builder: Builder instance implementing the Builder protocol
+    """
+    CONTENT_BUILDERS[key] = builder
+
+
+def get_builder(key: str) -> Builder | None:
+    """
+    Get a registered content builder.
+    
+    Args:
+        key: Builder key (e.g., config.QR_TYPE_WIFI)
+    
+    Returns:
+        Builder instance or None if not registered
+    """
+    return CONTENT_BUILDERS.get(key)
+
+
+def has_builder(key: str) -> bool:
+    """
+    Check if a content builder is registered.
+    
+    Args:
+        key: Builder key (e.g., config.QR_TYPE_WIFI)
+    
+    Returns:
+        True if builder is registered, False otherwise
+    """
+    return key in CONTENT_BUILDERS
+
+
+__all__ = ["CONTENT_BUILDERS", "register_builder", "get_builder", "has_builder"]
