@@ -63,3 +63,7 @@ QR-Studio.spec
 .resources/*.jpg
 .resources/qr2.html
 .resources/LICENSE.txt
+
+# --- Premium Architecture ---
+.admin/
+.premium/

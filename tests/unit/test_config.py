@@ -22,9 +22,13 @@ def test_qr_error_levels():
     valid_keys = ["L", "M", "Q", "H"]
     assert isinstance(config.QR_ERROR_LEVELS, dict)
 
-    for label, key in config.QR_ERROR_LEVELS.items():
+    for label, level_info in config.QR_ERROR_LEVELS.items():
         assert isinstance(label, str)
-        assert key in valid_keys
+        assert isinstance(level_info, dict)
+        assert "value" in level_info
+        assert "premium" in level_info
+        assert level_info["value"] in valid_keys
+        assert isinstance(level_info["premium"], bool)
 
 
 def test_qr_parameters():

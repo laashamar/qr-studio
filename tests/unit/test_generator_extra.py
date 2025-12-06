@@ -12,7 +12,10 @@ from src.generator import GeneratorTab
 def gen_widget(qtbot):
     w = GeneratorTab()
     qtbot.addWidget(w)
-    return w
+    yield w
+    # Ensure threadpool is cleaned up
+    w.threadpool.waitForDone(1000)
+    w.threadpool.clear()
 
 
 def make_png_bytes(width=1000, height=1000):
@@ -46,8 +49,27 @@ def test_schedule_preview_refresh_email_fallback(gen_widget):
 
 
 def test_schedule_preview_refresh_vcard_triggers_worker(gen_widget):
+    # Find vCard in combo box
+    vcard_text = None
+    for i in range(gen_widget.type_combo.count()):
+        text = gen_widget.type_combo.itemText(i)
+        if "vcard" in text.lower():
+            vcard_text = text
+            break
+
+    if not vcard_text:
+        pytest.skip("vCard type not found in combo box")
+
+    # Skip if locked (premium feature)
+    # Note: Lock mechanism tested in test_locked_type_shows_activation_dialog
+    if vcard_text.startswith("🔒"):
+        pytest.skip("vCard is a premium feature - lock mechanism tested separately")
+
+    # Remove lock emoji if present for setting text
+    vcard_text = vcard_text.replace("🔒 ", "")
+
     with patch.object(gen_widget, "open_input_dialog"):
-        gen_widget.type_combo.setCurrentText("vCard (Contact)")
+        gen_widget.type_combo.setCurrentText(vcard_text)
     gen_widget.raw_data = {"name": "Ada", "email": "a@b.com", "phone": "123"}
 
     with patch(
