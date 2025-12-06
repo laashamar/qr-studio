@@ -9,10 +9,10 @@ import sys
 from PySide6.QtWidgets import QApplication, QDialog
 
 from src import (
-    config,
     styles,  # Import styles module
 )
 from src.dialogs import SetupDialog
+from src.services.feature_manager import get_feature_manager
 from src.services.license_storage import get_license_key
 from src.services.license_validator import validate_license
 from src.settings import SettingsManager
@@ -32,12 +32,11 @@ def main():  # pragma: no cover
     # Apply global stylesheet derived from farger.txt (Section 1)
     app.setStyleSheet(styles.MAIN_APP_STYLESHEET)
 
-    # License Check
+    # License Check - activate premium features if valid license exists
     key = get_license_key()
-    if validate_license(key):
-        config.IS_PRO_VERSION = True
-    else:
-        config.IS_PRO_VERSION = False
+    if key and validate_license(key):
+        feature_manager = get_feature_manager()
+        feature_manager.activate_premium()
 
     # First Run Check
     settings = SettingsManager()
