@@ -1,0 +1,36 @@
+{
+  "software_name": "QR-Studio",
+  "version": "1.0",
+  "author": "Loke Aashamar",
+  "contact_email": "laashamar+QR.Studio@gmail.com",
+  "license_model": "Hybrid (Freemium/Premium)",
+  "terms": {
+    "freemium": {
+      "license_type": "MIT License",
+      "description": "The basic functionality of this software is provided under the MIT License. It is free to use, modify, and distribute for open-source and personal use.",
+      "permissions": [
+        "Commercial use",
+        "Modification",
+        "Distribution",
+        "Private use"
+      ],
+      "conditions": [
+        "License and copyright notice must be included"
+      ]
+    },
+    "premium": {
+      "license_type": "Proprietary Commercial License",
+      "description": "Advanced features labeled as 'Premium' are subject to commercial licensing terms.",
+      "trial_policy": {
+        "enabled": true,
+        "duration_days": 7,
+        "condition": "Full access to Premium features is granted for evaluation purposes for 7 days. Continued use requires a valid license key."
+      },
+      "restrictions": [
+        "No redistribution of Premium components",
+        "No reverse engineering of licensing mechanism",
+        "License key is personal and non-transferable"
+      ]
+    }
+  }
+}
