@@ -25,7 +25,6 @@ packages = [{include = "src"}]
 
 [tool.poetry.group.dev.dependencies]
 # Testing Frameworks - Updated to next major versions
-pytest = "^9.0.1"
 pytest-qt = "^4.5.0"
 pytest-cov = "^7.0.0"
 pytest-html = "^4.1.1"
@@ -33,6 +32,7 @@ pytest-html = "^4.1.1"
 ruff = "^0.14.6"
 black = "^25.11.0"
 pyinstaller = "^6.17.0"
+pytest = "^9.0.1"
 
 [build-system]
 requires = ["poetry-core"]

@@ -6,16 +6,27 @@ Unit tests for the ImageReaderTab UI.
 
 from unittest.mock import MagicMock, patch
 
+import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QImage
 
 from src.image_reader import ImageReaderTab
 
 
-def test_initial_state(qtbot):
-    """Test the initial state of the ImageReaderTab widget."""
+@pytest.fixture
+def image_reader(qtbot):
+    """Fixture for ImageReaderTab with proper cleanup."""
     widget = ImageReaderTab()
     qtbot.addWidget(widget)
+    yield widget
+    # Ensure threadpool is cleaned up
+    widget.threadpool.waitForDone(1000)
+    widget.threadpool.clear()
+
+
+def test_initial_state(image_reader):
+    """Test the initial state of the ImageReaderTab widget."""
+    widget = image_reader
 
     assert widget.lbl_preview.text() == "No image loaded"
     assert widget.txt_result.toPlainText() == ""
@@ -23,10 +34,9 @@ def test_initial_state(qtbot):
     assert widget.btn_copy.isEnabled() is False
 
 
-def test_open_file_and_process(qtbot):
+def test_open_file_and_process(qtbot, image_reader):
     """Test the complete file opening and processing workflow with mocks."""
-    widget = ImageReaderTab()
-    qtbot.addWidget(widget)
+    widget = image_reader
 
     # Mock the QFileDialog to return a fake file path
     with patch(
@@ -76,10 +86,9 @@ def test_open_file_and_process(qtbot):
                 assert widget.btn_open.isEnabled() is True
 
 
-def test_handle_processing_error(qtbot):
+def test_handle_processing_error(image_reader):
     """Test how the UI handles a processing error from the worker."""
-    widget = ImageReaderTab()
-    qtbot.addWidget(widget)
+    widget = image_reader
 
     # Mock the QMessageBox to prevent it from blocking the test
     with patch("PySide6.QtWidgets.QMessageBox.critical") as mock_msg_box:
@@ -95,10 +104,9 @@ def test_handle_processing_error(qtbot):
         )
 
 
-def test_copy_to_clipboard(qtbot):
+def test_copy_to_clipboard(image_reader):
     """Test the 'Copy to Clipboard' functionality."""
-    widget = ImageReaderTab()
-    qtbot.addWidget(widget)
+    widget = image_reader
 
     # Set some text in the result box
     test_text = "QR-DATA"
