@@ -1,8 +1,9 @@
 # src/services/license_validator.py
 import hashlib
+import os
 
 # Secret salt (must match admin_keygen.py)
-SECRET_SALT = "my_super_secret_salt"
+SECRET_SALT = os.environ.get("QR_STUDIO_SECRET_SALT")
 
 
 def validate_license(key: str) -> bool:
