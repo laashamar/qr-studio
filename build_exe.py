@@ -29,6 +29,18 @@ def build_exe():
     else:
         icon_arg = [f"--icon={icon_path}"]
 
+    # Check for .premium package
+    premium_path = project_root / ".premium"
+    premium_arg = []
+    if premium_path.exists():
+        print("Stats: Premium package found. Including in build.")
+        # Include as data directory so dynamic import continues to work
+        # Destination is .premium at root of bundle
+        sep = ";" if sys.platform == "win32" else ":"
+        premium_arg = [f"--add-data={premium_path}{sep}.premium"]
+    else:
+        print("Stats: Premium package NOT found. Building standard version.")
+
     # 2. Construct PyInstaller arguments
     args = (
         [
@@ -48,6 +60,7 @@ def build_exe():
             f"--paths={project_root}",
         ]
         + icon_arg
+        + premium_arg
         + [str(entry_point)]
     )
 

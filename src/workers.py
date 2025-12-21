@@ -45,8 +45,27 @@ class QRGeneratorWorker(SafeRunnable):
         """
         Executes the QR generation logic using Segno.
         """
-        # Generate QR code object
-        qr = segno.make(self.content, error=self.error_level)
+        if self.error_level in ("Q", "H"):
+            # Premium Feature: High Error Correction
+            from src.services.feature_manager import get_feature_manager
+
+            provider = get_feature_manager().get_provider()
+            if not provider:
+                # Should be caught by UI, but safety result
+                self.signals.result.emit(None)  # Or raise error
+                return
+
+            qr = provider.generate_premium_qr(self.content, self.error_level)
+
+        else:
+            # Standard/Free Feature: Low/Medium Error Correction
+            qr = segno.make(self.content, error=self.error_level)
+            # Ensure we didn't accidentally get Q/H
+            # (though segno defaults to L/M usually)
+            if qr.error in ("Q", "H"):
+                # Fallback if somehow triggered? Segno determines optimized level.
+                # Enforce strict policy if needed.
+                pass
 
         # Render to memory buffer as PNG for UI preview
         buff = io.BytesIO()
@@ -91,18 +110,24 @@ class QRSaverWorker(SafeRunnable):
 
         # Check if this is a premium format that needs special handling
         if file_extension == "svg":
-            # Try to use premium SVG handler if available
-            try:
-                # Check if premium_io module is already loaded
-                if ".premium.premium_io" in sys.modules:
-                    premium_io = sys.modules[".premium.premium_io"]
-                    handler = premium_io.get_format_handler("svg")
-                    if handler:
-                        handler(self.qr_object, self.file_path, self.scale, self.border)
-                        self.signals.result.emit(self.file_path)
-                        return
-            except (ImportError, AttributeError):
-                pass  # Premium package not available, fall through to default
+            # Premium Feature: SVG Export
+            from src.services.feature_manager import get_feature_manager
+
+            provider = get_feature_manager().get_provider()
+            if provider:
+                provider.save_premium_file(
+                    self.qr_object,
+                    self.file_path,
+                    self.scale,
+                    self.border,
+                    dark=styles.QR_COLOR_DARK,
+                    light=styles.QR_COLOR_LIGHT,
+                )
+                self.signals.result.emit(self.file_path)
+                return
+            else:
+                # Premium not active -> Do nothing or fail silently (UI handles disable)
+                pass
 
         # Default save operation (works for PNG and other formats)
         self.qr_object.save(

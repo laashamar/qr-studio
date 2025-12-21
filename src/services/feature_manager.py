@@ -10,6 +10,7 @@ package, enabling premium features without requiring a restart.
 from PySide6.QtCore import QObject, Signal
 
 from src import config
+from src.core import PremiumProvider
 from src.logging_service import QRLogger
 
 
@@ -39,6 +40,11 @@ class FeatureManager(QObject):
         self._initialized = True
         self.logger = QRLogger()
         self._premium_active = False
+        self._provider: PremiumProvider | None = None
+
+    def get_provider(self) -> PremiumProvider | None:
+        """Return the active premium provider or None."""
+        return self._provider
 
     def is_premium_active(self) -> bool:
         """Check if premium features are currently active."""
@@ -100,6 +106,11 @@ class FeatureManager(QObject):
 
                     # Initialize premium features (registers builders and handlers)
                     loader_module.initialize()
+
+                    # Store the provider for execution delegation
+                    if hasattr(loader_module, "get_provider"):
+                        self._provider = loader_module.get_provider()
+
                 else:
                     raise ImportError("Failed to load .premium.loader module")
             finally:
