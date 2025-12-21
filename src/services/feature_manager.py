@@ -1,10 +1,6 @@
 # src/services/feature_manager.py
 """
-Feature Manager Service - Singleton
-
-Manages premium feature activation through license validation.
-When a valid license is detected, it imports and initializes the .premium
-package, enabling premium features without requiring a restart.
+Singleton manager for handling feature toggles and premium logic injection.
 """
 
 from PySide6.QtCore import QObject, Signal
@@ -15,8 +11,7 @@ from src.logging_service import QRLogger
 
 
 class FeatureManager(QObject):
-    """
-    Singleton service for managing premium feature activation.
+    """Singleton service for managing premium feature activation.
 
     Signals:
         premium_activated: Emitted when premium features are successfully activated
@@ -51,8 +46,7 @@ class FeatureManager(QObject):
         return self._premium_active
 
     def activate_premium(self) -> bool:
-        """
-        Activate premium features by importing and initializing the .premium package.
+        """Activate premium features by importing and initializing the .premium package.
 
         Returns:
             True if activation was successful, False otherwise

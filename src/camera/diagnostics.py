@@ -1,6 +1,5 @@
 # src/camera/diagnostics.py
-"""
-Camera diagnostics widget for error handling and camera testing.
+"""Camera diagnostics widget for error handling and camera testing.
 
 Provides a UI overlay for displaying camera errors and running diagnostic tests
 to identify working camera devices.
@@ -20,8 +19,7 @@ from src import styles
 
 
 class CameraErrorWidget(QWidget):
-    """
-    Overlay widget to display camera errors and diagnostic controls.
+    """Overlay widget to display camera errors and diagnostic controls.
 
     Displays error messages, provides access to camera diagnostics, and
     allows users to switch to alternative working cameras when available.
@@ -32,8 +30,7 @@ class CameraErrorWidget(QWidget):
         self.init_ui()
 
     def init_ui(self):
-        """
-        Initialize the error widget UI layout.
+        """Initialize the error widget UI layout.
 
         Creates a centered layout with icon, message label, spinner,
         and action buttons (diagnose and switch camera).

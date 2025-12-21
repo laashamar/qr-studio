@@ -1,12 +1,15 @@
 # src/services/license_validator.py
+"""
+Service for validating license keys via the Lemon Squeezy API.
+"""
+
 import json
 import urllib.error
 import urllib.request
 
 
 def validate_license(key: str) -> bool:
-    """
-    Validate license key using Lemon Squeezy API.
+    """Validate license key using Lemon Squeezy API.
     Returns True if license is 'active'.
     """
     if not key:

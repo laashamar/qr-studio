@@ -1,7 +1,5 @@
 # tests/unit/test_feature_manager.py
-"""
-Unit tests for the FeatureManager service.
-"""
+"""Unit tests for the FeatureManager service."""
 
 import sys
 

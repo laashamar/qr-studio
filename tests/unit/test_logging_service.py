@@ -1,7 +1,6 @@
 # tests/unit/test_logging_service.py
 
-"""
-Unit tests for src/logging_service.py.
+"""Unit tests for src/logging_service.py.
 Replaces the previous incorrect test file to verify logger logic,
 filters, and formatting.
 """
@@ -18,9 +17,7 @@ from src.logging_service import MaxLevelFilter, QRLogger
 
 
 def test_max_level_filter():
-    """
-    Verify the filter allows logs below a level and blocks those at/above it.
-    """
+    """Verify the filter allows logs below a level and blocks those at/above it."""
     # Create filter to block WARNING (30) and above, allowing INFO (20)
     f = MaxLevelFilter(logging.WARNING)
 
@@ -38,9 +35,7 @@ def test_max_level_filter():
 
 @pytest.fixture
 def clean_logger():
-    """
-    Reset the singleton logger for testing purposes.
-    """
+    """Reset the singleton logger for testing purposes."""
     # Reset singleton state
     QRLogger._instance = None
     QRLogger._initialized = False
@@ -79,8 +74,7 @@ def test_setup_handlers_success(clean_logger):
 
 @patch("src.logging_service.RotatingFileHandler")
 def test_setup_handlers_file_permission_error(MockHandler, capsys):
-    """
-    Verify that if file logging fails (e.g., permission denied),
+    """Verify that if file logging fails (e.g., permission denied),
     it falls back gracefully and prints to stderr.
     """
     # Force reset
@@ -102,9 +96,7 @@ def test_setup_handlers_file_permission_error(MockHandler, capsys):
 
 
 def test_log_hardware_snapshot(clean_logger):
-    """
-    Verify log_hardware_snapshot handles various data structures correctly.
-    """
+    """Verify log_hardware_snapshot handles various data structures correctly."""
     # Fix: Mock the internal logger object (self.logger), NOT the proxy methods
     # because the method calls self.logger.info(), bypassing self.info()
     clean_logger.logger.info = MagicMock()

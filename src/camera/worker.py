@@ -1,7 +1,6 @@
 # worker.py
 
-"""
-Camera worker for frame capture and QR code detection.
+"""Camera worker for frame capture and QR code detection.
 
 Handles the main video capture loop by consuming frames from the robust
 CameraStream. Delegates QR detection and visualization to the vision module.
@@ -20,17 +19,14 @@ from src.core import BaseWorkerSignals, SafeRunnable
 
 
 class CameraWorkerSignals(BaseWorkerSignals):
-    """
-    Defines the signals available from the CameraWorker.
-    """
+    """Defines the signals available from the CameraWorker."""
 
     frame_captured = Signal(QImage)
     code_detected = Signal(str)
 
 
 class CameraWorker(SafeRunnable):
-    """
-    Worker thread for handling camera capture and QR detection.
+    """Worker thread for handling camera capture and QR detection.
 
     Uses CameraStream for robust frame acquisition (reconnection, watchdog).
     Continuously polls the stream, detects QR codes, and emits signals.
@@ -49,8 +45,7 @@ class CameraWorker(SafeRunnable):
         self.is_running = True
 
     def work(self):
-        """
-        Main capture loop.
+        """Main capture loop.
 
         Initializes CameraStream, polls for frames, and delegates processing.
         Handles graceful shutdown and resource cleanup via CameraStream context.
@@ -109,8 +104,7 @@ class CameraWorker(SafeRunnable):
             stream.stop()
 
     def stop(self):
-        """
-        Signals the loop to stop.
+        """Signals the loop to stop.
 
         Safe to call from any thread. The worker will exit gracefully
         on the next iteration.

@@ -1,6 +1,5 @@
 # src/camera/stream.py
-"""
-Threaded Camera Stream for non-blocking video I/O.
+"""Threaded Camera Stream for non-blocking video I/O.
 Orchestrates reconnection, watchdog, and FPS monitoring logic.
 """
 
@@ -24,8 +23,7 @@ _MODULE_LOGGER = QRLogger()
 
 
 class CameraStream:
-    """
-    Handles threaded video capturing, decoupling frame reading from processing.
+    """Handles threaded video capturing, decoupling frame reading from processing.
 
     Implements resilience features: automatic reconnection (Reconnector),
     stream stalling detection (Watchdog), and performance logging (FpsMonitor).
@@ -66,9 +64,7 @@ class CameraStream:
         self.thread = threading.Thread(target=self.update, args=(), daemon=True)
 
     def _initialize_stream(self) -> bool:
-        """
-        Initializes the video capture stream. Returns True if opened successfully.
-        """
+        """Initializes the video capture stream. Returns True if opened successfully."""
         if self.stream is not None and self.stream.isOpened():
             self.stream.release()
 
@@ -96,8 +92,7 @@ class CameraStream:
         return self
 
     def update(self):
-        """
-        Thread loop: continuously reads the next available frame, orchestrated
+        """Thread loop: continuously reads the next available frame, orchestrated
         by dedicated sub-modules for monitoring and resilience.
         """
         empty_frame_count = 0

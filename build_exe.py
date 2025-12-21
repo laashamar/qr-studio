@@ -7,9 +7,7 @@ from pathlib import Path
 
 
 def build_exe():
-    """
-    Builds the QR-Studio executable using PyInstaller.
-    """
+    """Builds the QR-Studio executable using PyInstaller."""
     # 1. Define paths
     project_root = Path.cwd()
     entry_point = project_root / "src" / "main.py"

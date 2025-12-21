@@ -1,7 +1,6 @@
 # src/styles.py
 
-"""
-Centralized style definitions for the QR Studio application.
+"""Centralized style definitions for the QR Studio application.
 Contains CSS strings, color palettes, and other visual constants.
 Updated to use semantic theme dictionary.
 """

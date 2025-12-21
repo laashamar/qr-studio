@@ -1,7 +1,5 @@
 # src/camera/fps_monitor.py
-"""
-Calculates and logs the Frames Per Second (FPS) of the camera stream.
-"""
+"""Calculates and logs the Frames Per Second (FPS) of the camera stream."""
 
 import time
 
@@ -10,13 +8,10 @@ from src.logging_service import QRLogger
 
 
 class FpsMonitor:
-    """
-    Calculates and logs the FPS over a defined interval.
-    """
+    """Calculates and logs the FPS over a defined interval."""
 
     def __init__(self, logger: QRLogger, camera_src_id: int):
-        """
-        Initializes the FPS monitor.
+        """Initializes the FPS monitor.
 
         Args:
             logger: The shared application logger instance.
@@ -33,8 +28,7 @@ class FpsMonitor:
         self.frames_processed += 1
 
     def log_if_interval_passed(self) -> None:
-        """
-        Calculates and logs the FPS if the logging interval has elapsed.
+        """Calculates and logs the FPS if the logging interval has elapsed.
         Resets the counters and timer on log.
         """
         current_time = time.time()

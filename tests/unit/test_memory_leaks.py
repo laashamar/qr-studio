@@ -1,7 +1,6 @@
 # tests/unit/test_memory_leaks.py
 
-"""
-Memory leak detection tests for QR Studio.
+"""Memory leak detection tests for QR Studio.
 Verifies that repeated operations don't accumulate memory over time.
 Uses Python's tracemalloc and gc to detect leaks in:
 - QR code generation (QPixmap/QImage lifecycle)
@@ -32,8 +31,7 @@ def wait_until(predicate, timeout=1000, interval=10):
 
 # Anchor: memory-leak-generator-repeated
 def test_generator_repeated_qr_creation_no_leak(qtbot, memory_tracker):
-    """
-    Verify that generating QR codes repeatedly doesn't leak QPixmap/QImage memory.
+    """Verify that generating QR codes repeatedly doesn't leak QPixmap/QImage memory.
     This test creates 50 QR codes and ensures memory growth is bounded.
     """
     generator = GeneratorTab()
@@ -65,8 +63,7 @@ def test_generator_repeated_qr_creation_no_leak(qtbot, memory_tracker):
 
 # Anchor: memory-leak-generator-pixmap-cleanup
 def test_generator_pixmap_cleanup(qtbot):
-    """
-    Verify that QPixmap objects are released when replaced.
+    """Verify that QPixmap objects are released when replaced.
     Uses weakref to confirm garbage collection.
     """
     generator = GeneratorTab()
@@ -97,8 +94,7 @@ def test_generator_pixmap_cleanup(qtbot):
 
 # Anchor: memory-leak-worker-thread-cleanup
 def test_worker_thread_cleanup(qtbot, memory_tracker):
-    """
-    Verify that QRGeneratorWorker threads clean up properly after completion.
+    """Verify that QRGeneratorWorker threads clean up properly after completion.
     Runs 30 workers and ensures they don't accumulate in memory.
     """
     workers = []
@@ -211,9 +207,7 @@ def test_saver_worker_cleanup(qtbot, tmp_path, memory_tracker):
 
 # Anchor: memory-leak-generator-tab-deletion
 def test_generator_tab_deletion(qtbot, memory_tracker):
-    """
-    Verify that GeneratorTab widget is properly cleaned up when deleted.
-    """
+    """Verify that GeneratorTab widget is properly cleaned up when deleted."""
     tab_refs = []
 
     for i in range(10):

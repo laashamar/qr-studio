@@ -1,7 +1,6 @@
 # tests/conftest.py
 
-"""
-Global Pytest configuration and fixtures.
+"""Global Pytest configuration and fixtures.
 Ensures the source directory is discoverable and manages the QApplication instance.
 """
 
@@ -35,9 +34,9 @@ if str(PROJECT_ROOT) not in sys.path:
 
 @pytest.fixture(scope="session")
 def qapp_cls():
-    """
-    Lazily import QApplication so PySide6 is only imported when tests actually need it.
-    This prevents import-time failures on runners missing system libs.
+    """Lazily import QApplication so PySide6 is only imported when tests
+    actually need it. This prevents import-time failures on runners
+    missing system libs.
     """
     from PySide6.QtWidgets import QApplication
 
@@ -46,8 +45,7 @@ def qapp_cls():
 
 @pytest.fixture(scope="session")
 def qapp(qapp_cls):
-    """
-    Create or reuse the global QApplication instance.
+    """Create or reuse the global QApplication instance.
     This fixture creates QApplication lazily to avoid premature Qt initialization.
     """
     app = qapp_cls.instance() or qapp_cls([])
@@ -66,8 +64,7 @@ def _events_and_gc():
 
 @pytest.fixture(scope="function")
 def memory_tracker():
-    """
-    Per-test isolated memory tracker with checkpoint support.
+    """Per-test isolated memory tracker with checkpoint support.
 
     Usage:
       - tracker.diff() -> bytes since baseline
@@ -100,8 +97,7 @@ def memory_tracker():
 
 @pytest.fixture(autouse=True, scope="session")
 def mock_app_dirs(tmp_path_factory):
-    """
-    Configure test paths for hybrid persistence:
+    """Configure test paths for hybrid persistence:
     1. LOG_DIR -> Temporary (Ensures clean log for every run, 0 errors).
     2. USER_DATA_DIR -> Real (Ensures HTML report exists after test finishes).
     """
@@ -125,16 +121,13 @@ def mock_app_dirs(tmp_path_factory):
 
 @pytest.fixture(autouse=True)
 def setup_env(monkeypatch):
-    """
-    Sets up a consistent environment for all tests.
-    """
+    """Sets up a consistent environment for all tests."""
     # Ensure we don't accidentally write to real user directories during tests
     monkeypatch.setenv("QR_STUDIO_TEST_MODE", "1")
 
 
 def pytest_terminal_summary(terminalreporter, exitstatus, config):
-    """
-    Triggered after the terminal summary is displayed.
+    """Triggered after the terminal summary is displayed.
     Ensures reports are generated before moving them.
     """
     from src.reporting import generate_report_bundle

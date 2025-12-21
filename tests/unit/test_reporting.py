@@ -140,9 +140,7 @@ def test_inject_navigation_missing_log(tmp_path):
 
 # Anchor: reporting-prune-old
 def test_prune_old_reports(tmp_path):
-    """
-    Test pruning logic with logger mocked to prevent polluting the test report.
-    """
+    """Test pruning logic with logger mocked to prevent polluting the test report."""
     # Create more than MAX_REPORT_HISTORY folders
     reports_dir = tmp_path / "reports"
     reports_dir.mkdir()

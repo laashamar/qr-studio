@@ -1,7 +1,6 @@
 # src/image_reader.py
 
-"""
-Image Reader Module for QR Studio.
+"""Image Reader Module for QR Studio.
 Handles loading static images and detecting QR codes within them.
 """
 
@@ -24,8 +23,7 @@ from src.workers import ImageProcessingWorker
 
 
 class ImageReaderTab(QWidget):
-    """
-    UI for the Image Reader.
+    """UI for the Image Reader.
     Allows users to load an image file and attempts to decode a QR code.
     """
 
@@ -106,9 +104,7 @@ class ImageReaderTab(QWidget):
             self.process_image(file_path)
 
     def process_image(self, file_path: str):
-        """
-        Starts asynchronous image loading and QR detection.
-        """
+        """Starts asynchronous image loading and QR detection."""
         # Show loading state
         self.lbl_preview.setText("Loading image...")
         self.txt_result.clear()
@@ -124,9 +120,7 @@ class ImageReaderTab(QWidget):
 
     @Slot(dict)
     def handle_processing_result(self, result: dict):
-        """
-        Handles the result from the image processing worker.
-        """
+        """Handles the result from the image processing worker."""
         if result["error"]:
             QMessageBox.critical(self, "Error", result["error"])
             self.lbl_preview.setText("Failed to load image")

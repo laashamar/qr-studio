@@ -1,6 +1,5 @@
 # src/reader_tab.py
-"""
-Reader Tab UI for QR Studio.
+"""Reader Tab UI for QR Studio.
 
 Handles camera UI coordination, settings integration, and user interactions.
 Delegates camera operations to worker modules in src.camera package.
@@ -32,8 +31,7 @@ from src.workers import CameraDiagnosticWorker
 
 
 class ReaderTab(QWidget):
-    """
-    UI for the QR Reader.
+    """UI for the QR Reader.
 
     Displays the camera feed and detected QR content. Coordinates between
     camera workers, settings persistence, and diagnostic tools.

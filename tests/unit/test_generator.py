@@ -276,9 +276,7 @@ def test_save_qr_svg(generator):
 
 # Anchor: generator-composition-input-area
 def test_create_input_area(generator):
-    """
-    Verify _create_input_area creates expected widgets.
-    """
+    """Verify _create_input_area creates expected widgets."""
     # Input area is created during init_ui, so widgets should exist
     assert generator.type_combo is not None
     assert generator.content_stack is not None
@@ -299,9 +297,7 @@ def test_create_input_area(generator):
 
 # Anchor: generator-composition-settings-panel
 def test_create_settings_panel(generator):
-    """
-    Verify _create_settings_panel creates expected widgets.
-    """
+    """Verify _create_settings_panel creates expected widgets."""
     assert generator.error_combo is not None
     assert generator.help_button is not None
     assert generator.scale_spin is not None
@@ -331,9 +327,7 @@ def test_create_settings_panel(generator):
 
 # Anchor: generator-composition-preview-area
 def test_create_preview_area(generator):
-    """
-    Verify _create_preview_area creates expected widgets.
-    """
+    """Verify _create_preview_area creates expected widgets."""
     assert generator.lbl_preview is not None
     # Text is cleared by on_type_changed() during init, so check size instead
     assert generator.lbl_preview.minimumSize().width() == 300
@@ -344,9 +338,7 @@ def test_create_preview_area(generator):
 
 # Anchor: generator-composition-integration
 def test_composition_methods_integration(qtbot):
-    """
-    Verify composition methods work together in init_ui.
-    """
+    """Verify composition methods work together in init_ui."""
     # Create a new generator to test fresh initialization
     gen = GeneratorTab()
     qtbot.addWidget(gen)
@@ -384,9 +376,7 @@ def test_summary_display_click(generator):
 
 
 def test_on_save_finished(generator):
-    """
-    Test that on_save_finished re-enables the save button.
-    """
+    """Test that on_save_finished re-enables the save button."""
     # Simulate button being disabled (as it would be during save)
     generator.btn_save.setEnabled(False)
 

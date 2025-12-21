@@ -1,4 +1,8 @@
 # src/dialogs.py
+"""
+Dialog components for user input validation and configuration.
+"""
+
 from typing import Any, Dict, Optional, Type
 
 from PySide6.QtWidgets import (
@@ -60,6 +64,8 @@ class BaseQRDialog(QDialog):
 
 
 class WifiDialog(BaseQRDialog):
+    """Dialog for configuring Wi-Fi QR code parameters."""
+
     def __init__(self, parent=None, initial_data: Optional[Dict[str, Any]] = None):
         super().__init__(parent, "Wi-Fi Network", initial_data)
         self.ssid_input = QLineEdit()
@@ -84,6 +90,7 @@ class WifiDialog(BaseQRDialog):
                     break
 
     def check_security_risk(self, text):
+        """Warn user if 'Not Encrypted' is selected."""
         if text == "Not Encrypted":
             msg = QMessageBox(self)
             msg.setIcon(QMessageBox.Icon.Warning)
@@ -103,6 +110,7 @@ class WifiDialog(BaseQRDialog):
                 self.encryption_combo.setCurrentIndex(0)
 
     def get_data(self) -> Dict[str, Any]:
+        """Return validated Wifi config."""
         enc_label = self.encryption_combo.currentText()
         enc_value = config.WIFI_ENCRYPTION_OPTS.get(enc_label, config.WIFI_ENC_WPA)
         return validators.validate_wifi(
@@ -113,6 +121,8 @@ class WifiDialog(BaseQRDialog):
 
 
 class VCardDialog(BaseQRDialog):
+    """Dialog for configuring vCard (Contact) QR code parameters."""
+
     def __init__(self, parent=None, initial_data: Optional[Dict[str, Any]] = None):
         super().__init__(parent, "vCard Contact", initial_data)
         self.name_input = QLineEdit()
@@ -129,12 +139,15 @@ class VCardDialog(BaseQRDialog):
             self.phone_input.setText(self.initial_data.get("phone", ""))
 
     def get_data(self) -> Dict[str, Any]:
+        """Return validated vCard config."""
         return validators.validate_vcard_fields(
             self.name_input.text(), self.email_input.text(), self.phone_input.text()
         )
 
 
 class EmailDialog(BaseQRDialog):
+    """Dialog for configuring Email QR code parameters."""
+
     def __init__(self, parent=None, initial_data: Optional[Dict[str, Any]] = None):
         super().__init__(parent, "Send Email", initial_data)
         self.email_input = QLineEdit()
@@ -151,6 +164,7 @@ class EmailDialog(BaseQRDialog):
             self.body_input.setPlainText(self.initial_data.get("body", ""))
 
     def get_data(self) -> Dict[str, Any]:
+        """Return validated Email config."""
         return validators.validate_email_payload(
             self.email_input.text(),
             self.subject_input.text(),
@@ -159,6 +173,8 @@ class EmailDialog(BaseQRDialog):
 
 
 class PhoneDialog(BaseQRDialog):
+    """Dialog for configuring Phone QR code parameters."""
+
     def __init__(self, parent=None, initial_data: Optional[Dict[str, Any]] = None):
         super().__init__(parent, "Phone Number", initial_data)
         self.region_combo = QComboBox()
@@ -185,6 +201,7 @@ class PhoneDialog(BaseQRDialog):
             self.number_input.setText(self.initial_data.get("phone", ""))
 
     def get_data(self) -> Dict[str, Any]:
+        """Return validated Phone config."""
         # Extract region code from combo (e.g. "NO (+47)" -> "NO")
         # Or just pass None and let phonenumbers handle it if full number provided
         region_text = self.region_combo.currentText()
@@ -198,6 +215,8 @@ class PhoneDialog(BaseQRDialog):
 
 
 class SMSDialog(BaseQRDialog):
+    """Dialog for configuring SMS QR code parameters."""
+
     def __init__(self, parent=None, initial_data: Optional[Dict[str, Any]] = None):
         super().__init__(parent, "Send SMS", initial_data)
         self.region_combo = QComboBox()
@@ -218,6 +237,7 @@ class SMSDialog(BaseQRDialog):
             self.message_input.setPlainText(self.initial_data.get("message", ""))
 
     def get_data(self) -> Dict[str, Any]:
+        """Return validated SMS config."""
         region_text = self.region_combo.currentText()
         region = region_text.split(" ")[0] if " " in region_text else region_text
 
@@ -226,6 +246,7 @@ class SMSDialog(BaseQRDialog):
 
 
 def get_dialog_class(qr_type_key: str) -> Optional[Type[QDialog]]:
+    """Return the dialog class corresponding to the given QR type key."""
     mapping = {
         config.QR_TYPE_WIFI: WifiDialog,
         config.QR_TYPE_VCARD: VCardDialog,
@@ -237,9 +258,7 @@ def get_dialog_class(qr_type_key: str) -> Optional[Type[QDialog]]:
 
 
 class SetupDialog(QWizard):
-    """
-    First-run setup wizard to configure country codes.
-    """
+    """First-run setup wizard to configure country codes."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -315,9 +334,7 @@ class SetupDialog(QWizard):
 
 
 class LicenseActivationDialog(QDialog):
-    """
-    Dialog for entering and validating license keys to activate premium features.
-    """
+    """Dialog for entering and validating license keys to activate premium features."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -372,8 +389,7 @@ class LicenseActivationDialog(QDialog):
             QMessageBox.critical(
                 self,
                 "Invalid License",
-                "The license key you entered is invalid.\n"
-                "Please check and try again.",
+                "The license key you entered is invalid.\nPlease check and try again.",
             )
 
     def get_license_key(self) -> str:

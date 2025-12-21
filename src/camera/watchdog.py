@@ -1,7 +1,5 @@
 # src/camera/watchdog.py
-"""
-Monitors the time between successful frame grabs to detect a stalled stream.
-"""
+"""Monitors the time between successful frame grabs to detect a stalled stream."""
 
 import time
 
@@ -10,14 +8,12 @@ from src.logging_service import QRLogger
 
 
 class Watchdog:
-    """
-    Tracks the last successful frame time and logs warnings if the stream stalls.
+    """Tracks the last successful frame time and logs warnings if the stream stalls.
     The primary responsibility is time tracking and warning, not stream recovery.
     """
 
     def __init__(self, logger: QRLogger):
-        """
-        Initializes the watchdog.
+        """Initializes the watchdog.
 
         Args:
             logger: The shared application logger instance.
@@ -31,8 +27,7 @@ class Watchdog:
         self.last_frame_time = time.time()
 
     def check_and_warn(self, camera_src_id: int) -> None:
-        """
-        Checks if the stream has stalled beyond the timeout and logs a warning.
+        """Checks if the stream has stalled beyond the timeout and logs a warning.
 
         Args:
             camera_src_id: The ID of the camera being monitored (for logging).

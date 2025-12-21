@@ -1,6 +1,5 @@
 # tests/unit/test_watchdog.py
-"""
-Unit tests for the Watchdog module in the camera infrastructure.
+"""Unit tests for the Watchdog module in the camera infrastructure.
 Mocks time to test stalling detection deterministically.
 """
 

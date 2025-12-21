@@ -1,7 +1,6 @@
 # src/workers.py
 
-"""
-Background workers for QR code operations.
+"""Background workers for QR code operations.
 Handles CPU-bound generation and I/O-bound saving tasks asynchronously
 to prevent freezing the main GUI thread.
 """
@@ -21,17 +20,13 @@ from src.logging_service import QRLogger
 
 
 class WorkerSignals(BaseWorkerSignals):
-    """
-    Defines the signals available from a running worker thread.
-    """
+    """Defines the signals available from a running worker thread."""
 
     result = Signal(object)
 
 
 class QRGeneratorWorker(SafeRunnable):
-    """
-    Worker thread for generating QR codes without blocking the UI.
-    """
+    """Worker thread for generating QR codes without blocking the UI."""
 
     def __init__(self, content: str, error_level: str, scale: int, border: int):
         super().__init__()
@@ -42,9 +37,7 @@ class QRGeneratorWorker(SafeRunnable):
         self.signals = WorkerSignals()
 
     def work(self):
-        """
-        Executes the QR generation logic using Segno.
-        """
+        """Executes the QR generation logic using Segno."""
         if self.error_level in ("Q", "H"):
             # Premium Feature: High Error Correction
             from src.services.feature_manager import get_feature_manager
@@ -85,8 +78,7 @@ class QRGeneratorWorker(SafeRunnable):
 
 
 class QRSaverWorker(SafeRunnable):
-    """
-    Worker thread for saving QR codes to disk (I/O operation).
+    """Worker thread for saving QR codes to disk (I/O operation).
     Supports both free formats (PNG) and premium formats (SVG) when activated.
     """
 
@@ -101,8 +93,7 @@ class QRSaverWorker(SafeRunnable):
         self.signals = WorkerSignals()
 
     def work(self):
-        """
-        Executes the file save operation.
+        """Executes the file save operation.
         Checks for premium format handlers (e.g., SVG) if needed.
         """
         # Determine format from file extension
@@ -141,8 +132,7 @@ class QRSaverWorker(SafeRunnable):
 
 
 class ImageProcessingWorker(SafeRunnable):
-    """
-    Worker thread for loading and processing image files asynchronously.
+    """Worker thread for loading and processing image files asynchronously.
     Handles image loading and QR code detection without blocking the UI.
     """
 
@@ -152,8 +142,7 @@ class ImageProcessingWorker(SafeRunnable):
         self.signals = WorkerSignals()
 
     def work(self):
-        """
-        Loads the image, detects QR code, and returns the results.
+        """Loads the image, detects QR code, and returns the results.
         Result is a dict with image (QImage), qr_data, and error fields.
         """
 
@@ -189,9 +178,7 @@ class ImageProcessingWorker(SafeRunnable):
 
 
 class CameraDiagnosticWorker(SafeRunnable):
-    """
-    Worker thread to probe for available camera indices using CameraStream.
-    """
+    """Worker thread to probe for available camera indices using CameraStream."""
 
     def __init__(self):
         super().__init__()
@@ -199,8 +186,7 @@ class CameraDiagnosticWorker(SafeRunnable):
         self.logger = QRLogger()
 
     def work(self):
-        """
-        Iterates through camera indices and attempts to initialize CameraStream.
+        """Iterates through camera indices and attempts to initialize CameraStream.
         Returns a dictionary of available cameras and their properties.
         """
         results = {}

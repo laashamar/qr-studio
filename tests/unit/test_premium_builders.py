@@ -1,6 +1,5 @@
 # tests/unit/test_premium_builders.py
-"""
-Unit tests for .premium/premium_builders.py
+"""Unit tests for .premium/premium_builders.py
 Tests WiFi and vCard content builders.
 """
 

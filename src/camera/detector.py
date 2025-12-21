@@ -1,6 +1,5 @@
 # src/camera/detector.py
-"""
-Camera detection worker for enumerating available cameras.
+"""Camera detection worker for enumerating available cameras.
 
 Responsible for discovering video input devices without triggering hardware
 (e.g., camera LED lights). Uses Qt Multimedia API for OS-level device queries.
@@ -14,16 +13,13 @@ from src.logging_service import QRLogger
 
 
 class CameraDetectorWorkerSignals(BaseWorkerSignals):
-    """
-    Signals for the CameraDetectorWorker.
-    """
+    """Signals for the CameraDetectorWorker."""
 
     result = Signal(list)
 
 
 class CameraDetectorWorker(SafeRunnable):
-    """
-    Worker thread to enumerate available cameras using Qt Multimedia.
+    """Worker thread to enumerate available cameras using Qt Multimedia.
 
     This provides actual device names and avoids triggering the camera hardware light.
     Returns a list of (display_name, index) tuples for available cameras.
@@ -35,8 +31,7 @@ class CameraDetectorWorker(SafeRunnable):
         self.logger = QRLogger()
 
     def work(self):
-        """
-        Queries the OS for video input devices via QMediaDevices.
+        """Queries the OS for video input devices via QMediaDevices.
 
         Returns a list of (display_name, index) for available cameras.
         The index corresponds to OpenCV's camera enumeration (0, 1, 2...).

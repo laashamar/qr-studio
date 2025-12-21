@@ -1,7 +1,6 @@
 # src/generator.py
 
-"""
-UI Module for the QR Generator tab.
+"""UI Module for the QR Generator tab.
 Responsible only for UI layout and user interaction.
 Delegates logic to background workers and retrieves constants from config.
 """
@@ -33,8 +32,7 @@ from src.workers import QRGeneratorWorker, QRSaverWorker
 
 
 class GeneratorTab(QWidget):
-    """
-    A self-contained widget for configuring, previewing, and saving QR codes.
+    """A self-contained widget for configuring, previewing, and saving QR codes.
     Strictly handles UI concerns; logic is offloaded to workers.
     """
 
@@ -161,8 +159,7 @@ class GeneratorTab(QWidget):
         self.format_combo.blockSignals(False)
 
     def _create_input_area(self) -> QGroupBox:
-        """
-        Create the input area with QR type selector and dynamic content stack.
+        """Create the input area with QR type selector and dynamic content stack.
 
         Returns:
             QGroupBox containing type selector and input widgets.
@@ -201,8 +198,7 @@ class GeneratorTab(QWidget):
         return input_group
 
     def _create_settings_panel(self) -> QGroupBox:
-        """
-        Create the settings panel with error correction, scale, and border controls.
+        """Create the settings panel with error correction, scale, and border controls.
 
         Returns:
             QGroupBox containing all QR generation settings widgets.
@@ -271,8 +267,7 @@ class GeneratorTab(QWidget):
         return settings_group
 
     def _create_preview_area(self) -> QGroupBox:
-        """
-        Create the preview area with QR code display label.
+        """Create the preview area with QR code display label.
 
         Returns:
             QGroupBox containing the preview label.
@@ -522,8 +517,7 @@ class GeneratorTab(QWidget):
 
     @Slot(object)
     def handle_generation_result(self, result):
-        """
-        Handles the successful generation of a QR code.
+        """Handles the successful generation of a QR code.
         Updates the UI with the rendered image and stores the segno object.
         """
         png_data, qr_object = result

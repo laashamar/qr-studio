@@ -1,8 +1,6 @@
 # window.py
 
-"""
-Defines the main application window and high-level UI structure.
-"""
+"""Defines the main application window and high-level UI structure."""
 
 from PySide6.QtWidgets import QMainWindow, QTabWidget, QVBoxLayout, QWidget
 
@@ -13,8 +11,7 @@ from src.reader_tab import ReaderTab
 
 
 class QRStudioWindow(QMainWindow):
-    """
-    The main window for QR Studio.
+    """The main window for QR Studio.
     Orchestrates the primary tabs: Generator and Reader.
     """
 
@@ -46,22 +43,16 @@ class QRStudioWindow(QMainWindow):
         main_layout.setContentsMargins(10, 10, 10, 10)
 
     def init_generator_tab(self):
-        """
-        Initializes the QR Generator tab.
-        """
+        """Initializes the QR Generator tab."""
         self.generator_tab = GeneratorTab()
         self.tabs.addTab(self.generator_tab, "Generate QR")
 
     def init_reader_tab(self):
-        """
-        Initializes the QR Reader/Camera tab.
-        """
+        """Initializes the QR Reader/Camera tab."""
         self.reader_tab = ReaderTab()
         self.tabs.addTab(self.reader_tab, "Read QR (Camera)")
 
     def init_image_reader_tab(self):
-        """
-        Initializes the Image Reader tab.
-        """
+        """Initializes the Image Reader tab."""
         self.image_reader_tab = ImageReaderTab()
         self.tabs.addTab(self.image_reader_tab, "Open Image File")

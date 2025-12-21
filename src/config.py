@@ -1,7 +1,6 @@
 # src/config.py
 
-"""
-Configuration constants for the QR Studio application.
+"""Configuration constants for the QR Studio application.
 Centralizes all hardcoded values to ensure easy maintenance and consistency.
 """
 
@@ -104,8 +103,7 @@ MAX_REPORT_HISTORY = 10
 
 
 def get_base_path():
-    """
-    Returns the base path for resources, handling both development (script)
+    """Returns the base path for resources, handling both development (script)
     and production (PyInstaller exe) environments.
     """
     if getattr(sys, "frozen", False):

@@ -1,6 +1,5 @@
 # tests/unit/test_premium_io.py
-"""
-Unit tests for .premium/premium_io.py
+"""Unit tests for .premium/premium_io.py
 Tests SVG export and format handler functionality.
 """
 

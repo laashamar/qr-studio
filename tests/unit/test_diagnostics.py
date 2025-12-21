@@ -1,7 +1,6 @@
 # tests/unit/test_diagnostics.py
 
-"""
-Unit tests for CameraErrorWidget.
+"""Unit tests for CameraErrorWidget.
 Tests diagnostic UI widget initialization and state.
 """
 
@@ -10,9 +9,7 @@ from src.camera.diagnostics import CameraErrorWidget
 
 # Anchor: diagnostics-widget-init
 def test_camera_error_widget_initialization(qtbot):
-    """
-    Verify that CameraErrorWidget initializes with correct default state.
-    """
+    """Verify that CameraErrorWidget initializes with correct default state."""
     widget = CameraErrorWidget()
     qtbot.addWidget(widget)
     widget.show()  # Need to show parent widget for child visibility
@@ -26,9 +23,7 @@ def test_camera_error_widget_initialization(qtbot):
 
 # Anchor: diagnostics-widget-spinner
 def test_camera_error_widget_spinner_toggle(qtbot):
-    """
-    Test that spinner can be shown and hidden.
-    """
+    """Test that spinner can be shown and hidden."""
     widget = CameraErrorWidget()
     qtbot.addWidget(widget)
     widget.show()  # Need to show parent widget for child visibility
@@ -44,9 +39,7 @@ def test_camera_error_widget_spinner_toggle(qtbot):
 
 # Anchor: diagnostics-widget-message
 def test_camera_error_widget_message_update(qtbot):
-    """
-    Test that error message can be updated dynamically.
-    """
+    """Test that error message can be updated dynamically."""
     widget = CameraErrorWidget()
     qtbot.addWidget(widget)
 
@@ -56,9 +49,7 @@ def test_camera_error_widget_message_update(qtbot):
 
 # Anchor: diagnostics-widget-switch-button
 def test_camera_error_widget_switch_button(qtbot):
-    """
-    Test that switch button can be shown and configured.
-    """
+    """Test that switch button can be shown and configured."""
     widget = CameraErrorWidget()
     qtbot.addWidget(widget)
     widget.show()  # Need to show parent widget for child visibility

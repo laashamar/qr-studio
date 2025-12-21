@@ -1,4 +1,8 @@
 # src/services/license_storage.py
+"""
+Service for handling local storage and retrieval of license keys.
+"""
+
 from pathlib import Path
 
 LICENSE_FILE_NAME = ".license"
@@ -10,8 +14,7 @@ def get_license_file_path() -> Path:
 
 
 def get_license_key() -> str:
-    """
-    Retrieve the license key from the local license file.
+    """Retrieve the license key from the local license file.
     Returns empty string if file doesn't exist or error occurs.
     """
     license_path = get_license_file_path()
@@ -25,8 +28,7 @@ def get_license_key() -> str:
 
 
 def set_license_key(key: str) -> bool:
-    """
-    Save the license key to the local license file.
+    """Save the license key to the local license file.
     Returns True if successful, False otherwise.
     """
     license_path = get_license_file_path()

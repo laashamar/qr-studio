@@ -1,8 +1,6 @@
 # main.py
 
-"""
-Main entry point for the QR Studio application.
-"""
+"""Main entry point for the QR Studio application."""
 
 import sys
 
@@ -20,8 +18,7 @@ from src.window import QRStudioWindow
 
 
 def main():  # pragma: no cover
-    """
-    Application bootstrapping.
+    """Application bootstrapping.
     Initializes the QApplication and displays the main window.
 
     Excluded from coverage because it starts the event loop,
