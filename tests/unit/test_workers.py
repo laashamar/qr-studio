@@ -39,23 +39,20 @@ def test_qr_saver_worker_png_success(qtbot):
     assert mock_qr.save.call_args[0][0] == file_path
 
 
-@patch("src.workers.sys.modules")
-def test_qr_saver_worker_svg_with_premium_handler(mock_modules, qtbot):
-    """Test SVG save with premium handler available."""
+@patch("src.services.feature_manager.get_feature_manager")
+def test_qr_saver_worker_svg_with_premium_handler(mock_get_manager, qtbot):
+    """Test SVG save with premium provider available."""
     # Arrange
     mock_qr = Mock()
     file_path = "test_output.svg"
     scale = 10
     border = 4
 
-    # Mock premium_io module
-    mock_premium_io = Mock()
-    mock_handler = Mock()
-    mock_premium_io.get_format_handler.return_value = mock_handler
-    mock_modules.__contains__ = lambda self, key: key == ".premium.premium_io"
-    mock_modules.__getitem__ = lambda self, key: (
-        mock_premium_io if key == ".premium.premium_io" else None
-    )
+    # Mock FeatureManager and Provider
+    mock_manager = Mock()
+    mock_provider = Mock()
+    mock_get_manager.return_value = mock_manager
+    mock_manager.get_provider.return_value = mock_provider
 
     worker = QRSaverWorker(mock_qr, file_path, scale, border)
 
@@ -65,20 +62,32 @@ def test_qr_saver_worker_svg_with_premium_handler(mock_modules, qtbot):
 
     # Assert
     assert blocker.args[0] == file_path
-    mock_premium_io.get_format_handler.assert_called_once_with("svg")
-    mock_handler.assert_called_once_with(mock_qr, file_path, scale, border)
-    # QR object's save should NOT be called when premium handler is used
+    # Should call provider.save_premium_file
+    mock_provider.save_premium_file.assert_called_once_with(
+        mock_qr, file_path, scale, border, dark="black", light="white"
+    )
+    # Standard save should NOT be called
     mock_qr.save.assert_not_called()
 
 
-@patch("src.workers.sys.modules", {})
-def test_qr_saver_worker_svg_without_premium(qtbot):
-    """Test SVG save falls back to default when premium not available."""
+@patch("src.services.feature_manager.get_feature_manager")
+def test_qr_saver_worker_svg_without_premium(mock_get_manager, qtbot):
+    """Test SVG save falls back to default settings if provider is missing
+    (or handled by default save if provider doesn't exist, though typically
+    SVG is premium-only, but logic allows fall-through?
+    Actually, workers.py falls through if provider is None.
+    Segno save supports SVG native too, so valid fallback).
+    """
     # Arrange
     mock_qr = Mock()
     file_path = "test_output.svg"
     scale = 10
     border = 4
+
+    # Provider is None
+    mock_manager = Mock()
+    mock_get_manager.return_value = mock_manager
+    mock_manager.get_provider.return_value = None
 
     worker = QRSaverWorker(mock_qr, file_path, scale, border)
 
@@ -88,86 +97,16 @@ def test_qr_saver_worker_svg_without_premium(qtbot):
 
     # Assert
     assert blocker.args[0] == file_path
-    # Should fall back to default save
+    # Should fall back to standard QR save (which supports SVG via Segno)
     mock_qr.save.assert_called_once()
 
 
-@patch("src.workers.sys.modules")
-def test_qr_saver_worker_svg_handler_import_error(mock_modules, qtbot):
-    """Test SVG save handles ImportError gracefully."""
-    # Arrange
-    mock_qr = Mock()
-    file_path = "test_output.svg"
-
-    # Mock premium_io but make get_format_handler raise ImportError
-    mock_premium_io = Mock()
-    mock_premium_io.get_format_handler.side_effect = ImportError("Module not found")
-    mock_modules.__contains__ = lambda self, key: key == ".premium.premium_io"
-    mock_modules.__getitem__ = lambda self, key: (
-        mock_premium_io if key == ".premium.premium_io" else None
-    )
-
-    worker = QRSaverWorker(mock_qr, file_path, 10, 4)
-
-    # Act
-    with qtbot.waitSignal(worker.signals.result) as blocker:
-        worker.run()
-
-    # Assert - Should fall back to default save
-    assert blocker.args[0] == file_path
-    mock_qr.save.assert_called_once()
-
-
-@patch("src.workers.sys.modules")
-def test_qr_saver_worker_svg_handler_attribute_error(mock_modules, qtbot):
-    """Test SVG save handles AttributeError gracefully."""
-    # Arrange
-    mock_qr = Mock()
-    file_path = "test_output.svg"
-
-    # Mock premium_io but make get_format_handler raise AttributeError
-    mock_premium_io = Mock()
-    mock_premium_io.get_format_handler.side_effect = AttributeError("No such attr")
-    mock_modules.__contains__ = lambda self, key: key == ".premium.premium_io"
-    mock_modules.__getitem__ = lambda self, key: (
-        mock_premium_io if key == ".premium.premium_io" else None
-    )
-
-    worker = QRSaverWorker(mock_qr, file_path, 10, 4)
-
-    # Act
-    with qtbot.waitSignal(worker.signals.result) as blocker:
-        worker.run()
-
-    # Assert - Should fall back to default save
-    assert blocker.args[0] == file_path
-    mock_qr.save.assert_called_once()
-
-
-@patch("src.workers.sys.modules")
-def test_qr_saver_worker_svg_handler_returns_none(mock_modules, qtbot):
-    """Test SVG save when premium handler lookup returns None."""
-    # Arrange
-    mock_qr = Mock()
-    file_path = "test_output.svg"
-
-    # Mock premium_io with get_format_handler returning None
-    mock_premium_io = Mock()
-    mock_premium_io.get_format_handler.return_value = None
-    mock_modules.__contains__ = lambda self, key: key == ".premium.premium_io"
-    mock_modules.__getitem__ = lambda self, key: (
-        mock_premium_io if key == ".premium.premium_io" else None
-    )
-
-    worker = QRSaverWorker(mock_qr, file_path, 10, 4)
-
-    # Act
-    with qtbot.waitSignal(worker.signals.result) as blocker:
-        worker.run()
-
-    # Assert - Should fall back to default save when handler is None
-    assert blocker.args[0] == file_path
-    mock_qr.save.assert_called_once()
+# Removed stale tests:
+# - test_qr_saver_worker_svg_handler_import_error
+# - test_qr_saver_worker_svg_handler_attribute_error
+# - test_qr_saver_worker_svg_handler_returns_none
+# These tested generic exception handling of valid module loading which is now
+# encapsulated in FeatureManager or Provider. The worker just sees Provider or None.
 
 
 # --- ImageProcessingWorker Tests ---
