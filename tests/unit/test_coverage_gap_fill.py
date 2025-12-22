@@ -14,27 +14,15 @@ def test_license_dialog_valid_key(qtbot):
     dialog = LicenseActivationDialog()
     qtbot.addWidget(dialog)
 
-    dialog.license_input.setText("valid_key")
+    # The field is now disabled and placeholder says "Coming soon"
+    assert not dialog.license_input.isEnabled()
+    assert dialog.license_input.placeholderText() == "Coming soon"
 
-    # Patch the logic where it is defined
-    with (
-        patch("src.services.license_validator.validate_license") as mock_validate,
-        patch("src.dialogs.QMessageBox") as MockMsg,
-    ):
-        # Mock valid license
-        mock_validate.return_value = True
+    # Act - Try to validate
+    dialog.validate_and_accept()
 
-        # Mock success message
-        mock_msg_instance = MockMsg.return_value
-        mock_msg_instance.exec.return_value = 0
-
-        # Act
-        dialog.validate_and_accept()
-
-        # Assert
-        mock_validate.assert_called_with("valid_key")
-        # Ensure it accepted
-        assert dialog.result() == 1
+    # Assert - Rejects immediately
+    assert dialog.result() == 0  # Rejected
 
 
 def test_license_dialog_invalid_key(qtbot):
@@ -42,21 +30,9 @@ def test_license_dialog_invalid_key(qtbot):
     dialog = LicenseActivationDialog()
     qtbot.addWidget(dialog)
 
-    dialog.license_input.setText("invalid_key")
-
-    with (
-        patch("src.services.license_validator.validate_license") as mock_validate,
-        patch("src.dialogs.QMessageBox") as MockMsg,
-    ):
-        # Mock invalid license
-        mock_validate.return_value = False
-
-        # Act
-        dialog.validate_and_accept()
-
-        # Assert
-        # Should call critical, not warning
-        assert MockMsg.critical.called or MockMsg.warning.called
+    # Logic is disabled, so this test just asserts rejection
+    dialog.validate_and_accept()
+    assert dialog.result() == 0
 
 
 def test_reader_tab_no_cameras_found(qtbot):

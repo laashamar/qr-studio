@@ -358,7 +358,8 @@ class LicenseActivationDialog(QDialog):
         # License key input
         self.form_layout = QFormLayout()
         self.license_input = QLineEdit()
-        self.license_input.setPlaceholderText("email|signature")
+        self.license_input.setPlaceholderText("Coming soon")
+        self.license_input.setEnabled(False)  # Disabled for now
         self.form_layout.addRow("License Key:", self.license_input)
         self.layout.addLayout(self.form_layout)
 
@@ -368,12 +369,21 @@ class LicenseActivationDialog(QDialog):
         )
         self.button_box.accepted.connect(self.validate_and_accept)
         self.button_box.rejected.connect(self.reject)
+
+        # Disable OK button since feature is not ready
+        self.button_box.button(QDialogButtonBox.Ok).setEnabled(False)
+
         self.layout.addWidget(self.button_box)
 
         self._license_key = ""
 
     def validate_and_accept(self):
         """Validate the license key before accepting."""
+        # TODO: Restore logic when Premium is ready
+        self.reject()
+
+        # Original logic commented out for future reference:
+        """
         from src.services.license_validator import validate_license
 
         license_key = self.license_input.text().strip()
@@ -389,8 +399,9 @@ class LicenseActivationDialog(QDialog):
             QMessageBox.critical(
                 self,
                 "Invalid License",
-                "The license key you entered is invalid.\nPlease check and try again.",
+                "The license key you entered is invalid.\\nPlease check and try again.",
             )
+        """
 
     def get_license_key(self) -> str:
         """Get the validated license key."""
