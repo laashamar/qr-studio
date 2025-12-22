@@ -338,7 +338,7 @@ class LicenseActivationDialog(QDialog):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Activate Premium Features")
+        self.setWindowTitle("Activate Premium Features COMING SOON!")
         self.setModal(True)
         self.setMinimumWidth(400)
 

@@ -62,6 +62,14 @@ jobs:
         # Scans the poetry environment excluding pip-audit itself
         run: pip-audit --desc
 
+      - name: Check for Restricted Files
+        run: |
+          if [ -d "premium" ] || [ -d ".premium" ] || [ -d ".admin" ]; then
+            echo "Error: Restricted directories detected! Premium/Admin content must not be committed."
+            exit 1
+          fi
+
+
   # --- Stage 3: Testing Strategy ---
   # Note: These jobs expect tests to be organized in folders:
   # tests/unit, tests/integration, tests/e2e

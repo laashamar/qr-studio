@@ -41,72 +41,85 @@ def test_is_premium_active_default_false():
     assert fm.is_premium_active() is False
 
 
-@patch("src.services.feature_manager.Path.exists")
-def test_activate_premium_with_existing_package(mock_exists):
-    """Verify activation succeeds when premium package exists."""
-    # Reset the feature manager state
+def test_activate_premium_success_with_sys_modules(qtbot):
+    """Verify activation succeeds when premium.loader is mocked in sys.modules."""
+    # Ensure clean state
+    if "premium" in sys.modules:
+        del sys.modules["premium"]
+    if "premium.loader" in sys.modules:
+        del sys.modules["premium.loader"]
+
     fm = FeatureManager()
     fm._premium_active = False
     config.IS_PRO_VERSION = False
 
-    # Simulate premium package exists
-    mock_exists.return_value = True
+    # Create mocks
+    # We let MagicMock handle the structure automatically to avoid identity confusion
+    mock_loader = Mock()
+    mock_premium = Mock()
 
-    # Clear any cached modules
-    modules_to_clear = [k for k in sys.modules.keys() if k.startswith("premium")]
-    for mod in modules_to_clear:
-        del sys.modules[mod]
+    # CRITICAL: For 'import premium.loader' to work and return mock_loader,
+    # the parent package mock must have the submodule as an attribute.
+    mock_premium.loader = mock_loader
 
-    # Mock importlib to avoid actual import errors
-    with patch("importlib.util.spec_from_file_location") as mock_spec:
-        mock_module = Mock()
-        mock_loader = Mock()
-        mock_spec.return_value.loader = mock_loader
-        mock_module.initialize = Mock()
+    # Configure expectations if needed (optional)
+    mock_loader.get_provider.return_value = "mock_provider"
 
-        with patch("importlib.util.module_from_spec", return_value=mock_module):
+    # Patch sys.modules
+    # We explicitly map 'premium.loader' and 'premium'
+    with patch.dict(
+        sys.modules, {"premium": mock_premium, "premium.loader": mock_loader}
+    ):
+        with qtbot.waitSignal(fm.premium_activated, timeout=1000):
             result = fm.activate_premium()
 
-    # Activation should succeed with mocks
     assert result is True
     assert fm.is_premium_active() is True
     assert config.IS_PRO_VERSION is True
 
-    # Clean up
+    # verify 'initialize()' was called on the mock loader
+    mock_loader.initialize.assert_called_once()
+
+    assert fm.get_provider() == "mock_provider"
+
+    # Cleanup
     fm._premium_active = False
     config.IS_PRO_VERSION = False
 
 
-@patch("src.services.feature_manager.Path.exists")
-def test_activate_premium_signal_emitted(mock_exists, qtbot):
-    """Verify premium_activated signal is emitted on successful activation."""
+def test_activate_premium_failure_import_error():
+    """Verify graceful failure when premium package is missing."""
     fm = FeatureManager()
     fm._premium_active = False
     config.IS_PRO_VERSION = False
 
-    # Simulate premium package exists
-    mock_exists.return_value = True
+    # Ensure premium.loader is NOT in sys.modules
+    # And allow import to fail naturally (or force side_effect if it exists)
 
-    # Clear any cached modules
-    modules_to_clear = [k for k in sys.modules.keys() if k.startswith("premium")]
-    for mod in modules_to_clear:
-        del sys.modules[mod]
+    # We need to ensure that the import raises ImportError.
+    # We can use patch.dict to clean sys.modules, but the actual import statement
+    # will search the filesystem. Since 'premium' directory is gone (renamed
+    # to .premium), the import should fail naturally in this environment!
+    # But just to be sure (in case there's leftover pyc or something),
+    # let's ensure it fails.
 
-    # Mock importlib
-    with patch("importlib.util.spec_from_file_location") as mock_spec:
-        mock_module = Mock()
-        mock_loader = Mock()
-        mock_spec.return_value.loader = mock_loader
-        mock_module.initialize = Mock()
+    # Actually, relying on the environment is good integration testing,
+    # but for unit testing we might want to force it.
 
-        with patch("importlib.util.module_from_spec", return_value=mock_module):
-            with qtbot.waitSignal(fm.premium_activated, timeout=1000):
-                result = fm.activate_premium()
+    # If we want to mock the failure, we might need patch('builtins.__import__')
+    # which is hard.
+    # Alternatively, just run it expecting false because we renamed the folder.
 
-    assert result is True
-    assert fm.is_premium_active() is True
-    assert config.IS_PRO_VERSION is True
+    # Let's rely on the real file system state first: we renamed 'premium'
+    # to '.premium', so 'import premium.loader' SHOULD fail.
 
-    # Clean up
-    fm._premium_active = False
-    config.IS_PRO_VERSION = False
+    with patch.dict(sys.modules):
+        # Clear if present
+        if "premium.loader" in sys.modules:
+            del sys.modules["premium.loader"]
+
+        result = fm.activate_premium()
+
+    assert result is False
+    assert fm.is_premium_active() is False
+    assert config.IS_PRO_VERSION is False
