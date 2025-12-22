@@ -2,9 +2,9 @@
 
 [project]
 name = "qr-studio"
-version = "0.2.0"
+version = "1.0.0"
 description = "A modern hybrid QR generator and reader application."
-authors = [{name = "Your Name", email = "your.email@example.com"}]
+authors = [{name = "Loke Aashamar"}]
 readme = "README.md"
 requires-python = ">=3.12,<3.15"
 dependencies = [

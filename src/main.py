@@ -7,6 +7,7 @@ import sys
 from PySide6.QtWidgets import QApplication, QDialog
 
 from src import (
+    config,
     styles,  # Import styles module
 )
 from src.dialogs import SetupDialog
@@ -45,10 +46,12 @@ def main():  # pragma: no cover
             settings.set_default_country(data["default_country"])
             settings.set_setup_completed()
         else:
-            # User cancelled setup, maybe exit?
-            # Or just continue with defaults (which are now empty/default list)
-            # Let's just continue, assuming defaults are safe.
-            pass
+            # User cancelled setup, fall back to safe defaults
+            # Ensure at least the defaults are explicitly set to avoid "first run"
+            # repeatedly or inconsistent states.
+            settings.set_country_codes(config.COUNTRY_CODES)
+            settings.set_default_country(config.COUNTRY_CODES[0])
+            settings.set_setup_completed()
 
     # Optional: Set application metadata here later (icon, org name, etc.)
 
