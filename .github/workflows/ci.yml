@@ -24,11 +24,9 @@ jobs:
       - name: Install Poetry
         run: pipx install poetry
 
-      # --- RIGOROUS CHECK START ---
       - name: Validate Lock File Integrity
         # Fails if pyproject.toml and poetry.lock are out of sync
         run: poetry check --lock
-      # --- RIGOROUS CHECK END ---
 
       - name: Install Dependencies
         run: poetry install
@@ -78,6 +76,8 @@ jobs:
         os: [ubuntu-latest, windows-latest]
     env:
       QT_QPA_PLATFORM: offscreen
+      LIBGL_ALWAYS_SOFTWARE: "1"
+      PYTHONPATH: ${{ github.workspace }}
     steps:
       - uses: actions/checkout@v4
       - name: Set up Python 3.12
@@ -120,6 +120,8 @@ jobs:
         os: [ubuntu-latest, windows-latest]
     env:
       QT_QPA_PLATFORM: offscreen
+      LIBGL_ALWAYS_SOFTWARE: "1"
+      PYTHONPATH: ${{ github.workspace }}
     steps:
       - uses: actions/checkout@v4
       - name: Set up Python 3.12
@@ -164,6 +166,8 @@ jobs:
         os: [ubuntu-latest, windows-latest]
     env:
       QT_QPA_PLATFORM: offscreen
+      LIBGL_ALWAYS_SOFTWARE: "1"
+      PYTHONPATH: ${{ github.workspace }}
     steps:
       - uses: actions/checkout@v4
       - name: Set up Python 3.12
@@ -206,6 +210,7 @@ jobs:
     env:
       QT_QPA_PLATFORM: offscreen
       LIBGL_ALWAYS_SOFTWARE: "1"
+      PYTHONPATH: ${{ github.workspace }}
     steps:
       - uses: actions/checkout@v4
       - name: Set up Python 3.12
@@ -231,6 +236,7 @@ jobs:
     env:
       QT_QPA_PLATFORM: offscreen
       LIBGL_ALWAYS_SOFTWARE: "1"
+      PYTHONPATH: ${{ github.workspace }}
     steps:
       - uses: actions/checkout@v4
       - name: Set up Python 3.12
