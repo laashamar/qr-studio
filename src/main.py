@@ -4,7 +4,7 @@
 
 import sys
 
-from PySide6.QtWidgets import QApplication, QDialog
+from PySide6.QtWidgets import QApplication, QDialog, QMessageBox
 
 from src import (
     config,
@@ -34,7 +34,15 @@ def main():  # pragma: no cover
     key = get_license_key()
     if key and validate_license(key):
         feature_manager = get_feature_manager()
-        feature_manager.activate_premium()
+        if not feature_manager.activate_premium():
+            QMessageBox.warning(
+                None,
+                "Premium Activation Failed",
+                "<b>Could not activate Premium Features.</b><br>"
+                "A valid license was found, but the premium module could not "
+                "be loaded.<br>"
+                "Please reinstall the application or contact support.",
+            )
 
     # First Run Check
     settings = SettingsManager()
