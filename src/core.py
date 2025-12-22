@@ -14,7 +14,7 @@ from PySide6.QtCore import QObject, QRunnable, Signal, Slot
 @runtime_checkable
 class PremiumProvider(Protocol):
     """Interface for premium feature provider.
-    Implementations of this protocol reside in the protected .premium package.
+    Implementations of this protocol reside in the protected premium package.
     """
 
     def generate_premium_qr(self, content: str, error_level: str) -> Any:

@@ -3,7 +3,6 @@
 Singleton manager for handling feature toggles and premium logic injection.
 """
 
-import importlib.util
 import sys
 from pathlib import Path
 
@@ -60,58 +59,29 @@ class FeatureManager(QObject):
             return True
 
         try:
-            # Import the premium loader module from the root .premium package
-            # This works because PyInstaller bundles it, even if not in public repo
+            # Import the premium loader module from the root premium package
+            # Since 'premium' is now a standard package at root,
+            # we can import it if root is in sys.path
 
-            # Locate the .premium package at the root level
-            # Use resolve() and parents[2] for clearer path navigation
+            # Ensure root path is in sys.path
             root_path = Path(__file__).resolve().parents[2]
-            premium_path = root_path / ".premium"
-
-            if not premium_path.exists():
-                raise ImportError(".premium package not found")
-
-            # Add premium package to sys.path temporarily
-            path_was_added = False
             if str(root_path) not in sys.path:
                 sys.path.insert(0, str(root_path))
-                path_was_added = True
 
-            try:
-                # Now we can import .premium as a package
-                # Import __init__ first to make it a package
-                premium_init_path = premium_path / "__init__.py"
-                spec_init = importlib.util.spec_from_file_location(
-                    ".premium", premium_init_path
-                )
-                if spec_init and spec_init.loader:
-                    premium_pkg = importlib.util.module_from_spec(spec_init)
-                    sys.modules[".premium"] = premium_pkg
-                    spec_init.loader.exec_module(premium_pkg)
+            premium_path = root_path / "premium"
+            if not premium_path.exists():
+                raise ImportError("Premium package not found")
 
-                # Now import the loader module
-                loader_path = premium_path / "loader.py"
-                spec = importlib.util.spec_from_file_location(
-                    ".premium.loader", loader_path
-                )
-                if spec and spec.loader:
-                    loader_module = importlib.util.module_from_spec(spec)
-                    sys.modules[".premium.loader"] = loader_module
-                    spec.loader.exec_module(loader_module)
+            # Import premium.loader
+            # This is much simpler than manual spec loading
+            import premium.loader as loader_module
 
-                    # Initialize premium features (registers builders and handlers)
-                    loader_module.initialize()
+            # Initialize premium features (registers builders and handlers)
+            loader_module.initialize()
 
-                    # Store the provider for execution delegation
-                    if hasattr(loader_module, "get_provider"):
-                        self._provider = loader_module.get_provider()
-
-                else:
-                    raise ImportError("Failed to load .premium.loader module")
-            finally:
-                # Clean up sys.path if we added to it
-                if path_was_added and str(root_path) in sys.path:
-                    sys.path.remove(str(root_path))
+            # Store the provider for execution delegation
+            if hasattr(loader_module, "get_provider"):
+                self._provider = loader_module.get_provider()
 
             # Update global state
             config.IS_PRO_VERSION = True

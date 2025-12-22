@@ -136,15 +136,16 @@ def test_reporting_inject_fail(tmp_path):
 
 # --- Feature Manager Coverage Tests ---
 def test_premium_activation_import_error():
-    """Test handling of ImportError during premium loading."""
+    """Test handling of ImportError during premium loading.
+
+    Simulated by path not found.
+    """
     from src.services.feature_manager import FeatureManager
 
     manager = FeatureManager()
 
-    # Mock spec_from_file_location to raise ImportError
-    with patch(
-        "importlib.util.spec_from_file_location", side_effect=ImportError("No module")
-    ):
+    # Mock Path.exists to return False, forcing "Premium package not found" ImportError
+    with patch("pathlib.Path.exists", return_value=False):
         result = manager.activate_premium()
         assert result is False
 
@@ -155,10 +156,8 @@ def test_premium_activation_generic_error():
 
     manager = FeatureManager()
 
-    # Mock spec_from_file_location to raise Exception
-    with patch(
-        "importlib.util.spec_from_file_location", side_effect=Exception("Unexpected")
-    ):
+    # Mock Path.exists to raise a generic exception
+    with patch("pathlib.Path.exists", side_effect=Exception("Unexpected")):
         result = manager.activate_premium()
         assert result is False
 
