@@ -45,6 +45,7 @@ class ReaderTab(QWidget):
         self.logger = QRLogger()
         self.settings = SettingsManager()
         self.pending_start = False  # Flag to auto-start after detection
+        self._is_operation_pending = False  # Busy flag to prevent re-entry
         self._switch_btn_connected = False  # Track signal connection state
         # store the connected callable for btn_switch so we can reliably
         # disconnect it later
@@ -145,6 +146,11 @@ class ReaderTab(QWidget):
 
     def start_camera_detection(self):
         """Starts the asynchronous worker to find available camera devices."""
+        if self._is_operation_pending:
+            self.logger.warning("Operation ignored - Camera operation already pending.")
+            return
+
+        self._is_operation_pending = True
         detector = CameraDetectorWorker()
         detector.signals.result.connect(self.handle_camera_detection)
         detector.signals.error.connect(self.handle_error)
@@ -153,6 +159,7 @@ class ReaderTab(QWidget):
     @Slot(list)
     def handle_camera_detection(self, camera_list: list):
         """Populates the camera selection dropdown and persists results."""
+        self._is_operation_pending = False
         self.available_cameras = camera_list
         self.camera_combo.clear()
 
@@ -215,6 +222,12 @@ class ReaderTab(QWidget):
         if self.camera_worker is not None:
             return
 
+        if self._is_operation_pending:
+            self.logger.warning("Operation ignored - Camera operation already pending.")
+            return
+
+        self._is_operation_pending = True
+
         # Get the selected camera index from the combo box data
         selected_index = self.camera_combo.currentData()
         if selected_index is None:
@@ -265,6 +278,7 @@ class ReaderTab(QWidget):
     @Slot(tuple)
     def handle_error(self, error_info):
         """Handles errors from the worker."""
+        self._is_operation_pending = False
         _, value, _ = error_info
         self.stop_camera()
 
@@ -369,6 +383,7 @@ class ReaderTab(QWidget):
     @Slot()
     def on_camera_stopped(self):
         """Resets UI when camera stops."""
+        self._is_operation_pending = False
         self.btn_start.setEnabled(True)
         self.btn_start.setText("Start Camera")
         self.btn_stop.setEnabled(False)

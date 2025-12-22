@@ -8,8 +8,10 @@ Runs in a background thread via QThreadPool.
 """
 
 import time
+from typing import Optional
 
 import cv2
+import numpy as np
 from PySide6.QtCore import Signal
 from PySide6.QtGui import QImage
 
@@ -43,6 +45,11 @@ class CameraWorker(SafeRunnable):
         self.camera_index = camera_index
         self.signals = CameraWorkerSignals()
         self.is_running = True
+
+        # Double Buffering State
+        self._buffer_a: Optional[np.ndarray] = None
+        self._buffer_b: Optional[np.ndarray] = None
+        self._use_buffer_a = True
 
     def work(self):
         """Main capture loop.
@@ -81,16 +88,41 @@ class CameraWorker(SafeRunnable):
                     frame = vision.draw_bounding_box(frame, bbox)
 
                 # --- 3. Transformation (Data Transfer) ---
-                # Convert Frame BGR (OpenCV) -> RGB (Qt)
-                rgb_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-                h, w, ch = rgb_frame.shape
-                bytes_per_line = ch * w
+                # Double Buffering Optimization to avoid new allocs + .copy()
 
-                # Create QImage from data
-                # copy() is essential because rgb_frame.data is pointer to local memory
+                # Check dimensions
+                h, w, ch = frame.shape
+
+                # Initialize buffers if mismatched
+                if self._buffer_a is None or self._buffer_a.shape != (h, w, 3):
+                    # Pre-allocate two RGB buffers
+                    self._buffer_a = np.zeros((h, w, 3), dtype=np.uint8)
+                    self._buffer_b = np.zeros((h, w, 3), dtype=np.uint8)
+                    self._use_buffer_a = True
+
+                # Select target buffer
+                target_buffer = self._buffer_a if self._use_buffer_a else self._buffer_b
+
+                # Direct conversion into pre-allocated buffer
+                # This avoids creating a new numpy array
+                cv2.cvtColor(frame, cv2.COLOR_BGR2RGB, dst=target_buffer)
+
+                # Create QImage WRAPPING the numpy buffer.
+                # Crucially, we do NOT call .copy().
+                # Safety: We swap buffers next frame, so this buffer stays valid
+                # and untouched by the worker until we cycle back.
+                # Format_RGB888 expects 3 bytes per pixel
+                bytes_per_line = 3 * w
                 qt_image = QImage(
-                    rgb_frame.data, w, h, bytes_per_line, QImage.Format.Format_RGB888
-                ).copy()
+                    target_buffer.data,
+                    w,
+                    h,
+                    bytes_per_line,
+                    QImage.Format.Format_RGB888,
+                )
+
+                # Toggle buffer for next iteration
+                self._use_buffer_a = not self._use_buffer_a
 
                 self.signals.frame_captured.emit(qt_image)
 
