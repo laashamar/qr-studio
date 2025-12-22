@@ -28,14 +28,17 @@ def test_start_camera_concurrency(reader_tab):
     # Mock threadpool start to count calls
     reader_tab.threadpool.start = Mock()
 
+    # FORCE CameraWorker path: ensure currentData returns a valid index (0)
+    # This prevents fallback to CameraDetectorWorker
+    reader_tab.camera_combo.currentData = Mock(return_value=0)
+
     # 1. First call - Should succeed
     reader_tab.start_camera()
     assert reader_tab._is_operation_pending is True
     assert reader_tab.threadpool.start.call_count == 1
     # Verify it started a CameraWorker, not detection
-    # Verify it started a CameraDetectorWorker (fallback due to mock combo state)
     args = reader_tab.threadpool.start.call_args[0][0]
-    assert args.__class__.__name__ == "CameraDetectorWorker"
+    assert args.__class__.__name__ == "CameraWorker"
 
     # 2. Second call - Should be blocked
     reader_tab.start_camera()
