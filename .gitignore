@@ -67,3 +67,6 @@ QR-Studio.spec
 # --- Premium Architecture ---
 .admin/
 .premium/
+
+# --- Build Artifacts ---
+.installers/
