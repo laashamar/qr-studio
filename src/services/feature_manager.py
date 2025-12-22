@@ -3,6 +3,10 @@
 Singleton manager for handling feature toggles and premium logic injection.
 """
 
+import importlib.util
+import sys
+from pathlib import Path
+
 from PySide6.QtCore import QObject, Signal
 
 from src import config
@@ -58,9 +62,6 @@ class FeatureManager(QObject):
         try:
             # Import the premium loader module from the root .premium package
             # This works because PyInstaller bundles it, even if not in public repo
-            import importlib.util
-            import sys
-            from pathlib import Path
 
             # Locate the .premium package at the root level
             # Use resolve() and parents[2] for clearer path navigation
