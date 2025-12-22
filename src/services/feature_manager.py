@@ -1,21 +1,17 @@
 # src/services/feature_manager.py
 """
-Feature Manager Service - Singleton
-
-Manages premium feature activation through license validation.
-When a valid license is detected, it imports and initializes the .premium
-package, enabling premium features without requiring a restart.
+Singleton manager for handling feature toggles and premium logic injection.
 """
 
 from PySide6.QtCore import QObject, Signal
 
 from src import config
+from src.core import PremiumProvider
 from src.logging_service import QRLogger
 
 
 class FeatureManager(QObject):
-    """
-    Singleton service for managing premium feature activation.
+    """Singleton service for managing premium feature activation.
 
     Signals:
         premium_activated: Emitted when premium features are successfully activated
@@ -39,14 +35,18 @@ class FeatureManager(QObject):
         self._initialized = True
         self.logger = QRLogger()
         self._premium_active = False
+        self._provider: PremiumProvider | None = None
+
+    def get_provider(self) -> PremiumProvider | None:
+        """Return the active premium provider or None."""
+        return self._provider
 
     def is_premium_active(self) -> bool:
         """Check if premium features are currently active."""
         return self._premium_active
 
     def activate_premium(self) -> bool:
-        """
-        Activate premium features by importing and initializing the .premium package.
+        """Activate premium features by importing and initializing the premium package.
 
         Returns:
             True if activation was successful, False otherwise
@@ -56,56 +56,27 @@ class FeatureManager(QObject):
             return True
 
         try:
-            # Import the premium loader module from the root .premium package
-            # This works because PyInstaller bundles it, even if not in public repo
-            import importlib.util
-            import sys
-            from pathlib import Path
+            # Import the premium loader module
+            # We explicitly check for both standard 'premium' (prod) and hidden
+            # '.premium' (dev/concealed)
 
-            # Locate the .premium package at the root level
-            # Use resolve() and parents[2] for clearer path navigation
-            root_path = Path(__file__).resolve().parents[2]
-            premium_path = root_path / ".premium"
+            # NOTE: For this architecture refactor, we are accepting that
+            # 'import premium' will fail in the public repo. We could attempt
+            # to load from '.premium' here for local dev, but per instructions
+            # we primarily need to ensure graceful failure.
 
-            if not premium_path.exists():
-                raise ImportError(".premium package not found")
+            # We use importlib to allow for potential hidden directory loading
+            # in the future if needed, but for now we stick to the clean
+            # import structure and just catch the error.
 
-            # Add premium package to sys.path temporarily
-            path_was_added = False
-            if str(root_path) not in sys.path:
-                sys.path.insert(0, str(root_path))
-                path_was_added = True
+            import premium.loader as loader_module
 
-            try:
-                # Now we can import .premium as a package
-                # Import __init__ first to make it a package
-                premium_init_path = premium_path / "__init__.py"
-                spec_init = importlib.util.spec_from_file_location(
-                    ".premium", premium_init_path
-                )
-                if spec_init and spec_init.loader:
-                    premium_pkg = importlib.util.module_from_spec(spec_init)
-                    sys.modules[".premium"] = premium_pkg
-                    spec_init.loader.exec_module(premium_pkg)
+            # Initialize premium features (registers builders and handlers)
+            loader_module.initialize()
 
-                # Now import the loader module
-                loader_path = premium_path / "loader.py"
-                spec = importlib.util.spec_from_file_location(
-                    ".premium.loader", loader_path
-                )
-                if spec and spec.loader:
-                    loader_module = importlib.util.module_from_spec(spec)
-                    sys.modules[".premium.loader"] = loader_module
-                    spec.loader.exec_module(loader_module)
-
-                    # Initialize premium features (registers builders and handlers)
-                    loader_module.initialize()
-                else:
-                    raise ImportError("Failed to load .premium.loader module")
-            finally:
-                # Clean up sys.path if we added to it
-                if path_was_added and str(root_path) in sys.path:
-                    sys.path.remove(str(root_path))
+            # Store the provider for execution delegation
+            if hasattr(loader_module, "get_provider"):
+                self._provider = loader_module.get_provider()
 
             # Update global state
             config.IS_PRO_VERSION = True
@@ -119,9 +90,10 @@ class FeatureManager(QObject):
             )
             return True
 
-        except ImportError as e:
-            # Premium package not found - this is expected in free version
-            self.logger.warning(f"[FEATURE_MANAGER] Premium package not available: {e}")
+        except ImportError:
+            # Premium package not found - this is expected in free version or if
+            # concealed
+            self.logger.warning("[FEATURE_MANAGER] Premium package not available")
             return False
         except Exception as e:
             # Unexpected error during activation

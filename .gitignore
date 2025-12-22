@@ -63,7 +63,11 @@ QR-Studio.spec
 .resources/*.jpg
 .resources/qr2.html
 .resources/LICENSE.txt
+.resources/QRStudio.iss
 
 # --- Premium Architecture ---
 .admin/
 .premium/
+
+# --- Build Artifacts ---
+.installers/

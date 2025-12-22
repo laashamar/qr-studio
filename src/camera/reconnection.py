@@ -1,7 +1,5 @@
 # src/camera/reconnection.py
-"""
-Handles automatic camera reconnection attempts and persistence.
-"""
+"""Handles automatic camera reconnection attempts and persistence."""
 
 import time
 from typing import Callable
@@ -11,14 +9,12 @@ from src.logging_service import QRLogger
 
 
 class Reconnector:
-    """
-    Manages reconnection attempts when a camera stream is lost.
+    """Manages reconnection attempts when a camera stream is lost.
     Focused on tracking attempts and applying delays.
     """
 
     def __init__(self, logger: QRLogger, camera_src_id: int):
-        """
-        Initializes the reconnection manager.
+        """Initializes the reconnection manager.
 
         Args:
             logger: The shared application logger instance.
@@ -27,12 +23,14 @@ class Reconnector:
         self.logger = logger
         self.src_id = camera_src_id
         self.max_attempts = config.MAX_RECONNECT_ATTEMPTS
-        self.delay_s = config.RECONNECT_DELAY_MS / 1000.0
+        self.src_id = camera_src_id
+        self.max_attempts = config.MAX_RECONNECT_ATTEMPTS
+        self.delay_s = config.RECONNECT_DELAY_S
+        self.reconnect_attempts = 0
         self.reconnect_attempts = 0
 
     def attempt_reconnect(self, init_stream_callback: Callable[[], bool]) -> bool:
-        """
-        Attempts to reconnect the camera up to a maximum number of times.
+        """Attempts to reconnect the camera up to a maximum number of times.
 
         Args:
             init_stream_callback: A callable function (e.g., self._initialize_stream)

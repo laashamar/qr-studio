@@ -1,4 +1,8 @@
 # src/utils/validators.py
+"""
+Utility functions for data validation (phones, emails, urls).
+"""
+
 import re
 
 import phonenumbers
@@ -6,8 +10,7 @@ from phonenumbers import NumberParseException
 
 
 def get_all_country_codes() -> list[str]:
-    """
-    Generate a list of all country codes supported by phonenumbers.
+    """Generate a list of all country codes supported by phonenumbers.
     Format: "Region (+Code)" e.g. "US (+1)"
     """
     codes = set()
@@ -18,8 +21,7 @@ def get_all_country_codes() -> list[str]:
 
 
 def validate_email(email: str) -> str:
-    """
-    Validate an email address using a regex pattern.
+    """Validate an email address using a regex pattern.
     Returns the normalized email string if valid, otherwise raises ValueError.
     """
     if not email:
@@ -34,8 +36,7 @@ def validate_email(email: str) -> str:
 
 
 def validate_phone(number: str, region: str = None) -> str:
-    """
-    Validate a phone number using the phonenumbers library.
+    """Validate a phone number using the phonenumbers library.
     Returns the number in E.164 format if valid, otherwise raises ValueError.
     """
     if not number:
@@ -53,8 +54,7 @@ def validate_phone(number: str, region: str = None) -> str:
 
 
 def validate_wifi(ssid: str, password: str, encryption: str) -> dict:
-    """
-    Validate Wi-Fi credentials.
+    """Validate Wi-Fi credentials.
     Returns a dictionary with validated fields if valid, otherwise raises ValueError.
     """
     if not ssid.strip():
@@ -73,8 +73,7 @@ def validate_wifi(ssid: str, password: str, encryption: str) -> dict:
 
 
 def validate_email_payload(email: str, subject: str, body: str) -> dict:
-    """
-    Validate email payload fields and total length.
+    """Validate email payload fields and total length.
     Returns a dictionary with validated fields if valid, otherwise raises ValueError.
     """
     valid_email = validate_email(email)
@@ -94,8 +93,7 @@ def validate_email_payload(email: str, subject: str, body: str) -> dict:
 
 
 def validate_vcard_fields(name: str, email: str = None, phone: str = None) -> dict:
-    """
-    Validate vCard fields.
+    """Validate vCard fields.
     Returns a dictionary with validated fields if valid, otherwise raises ValueError.
     """
     if not name:

@@ -1,7 +1,6 @@
 # tests/unit/test_config.py
 
-"""
-Unit tests for configuration constants.
+"""Unit tests for configuration constants.
 Ensures critical settings are present and valid.
 """
 

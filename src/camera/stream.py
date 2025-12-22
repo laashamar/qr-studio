@@ -1,10 +1,8 @@
 # src/camera/stream.py
-"""
-Threaded Camera Stream for non-blocking video I/O.
+"""Threaded Camera Stream for non-blocking video I/O.
 Orchestrates reconnection, watchdog, and FPS monitoring logic.
 """
 
-import sys
 import threading
 import typing as t
 
@@ -24,8 +22,7 @@ _MODULE_LOGGER = QRLogger()
 
 
 class CameraStream:
-    """
-    Handles threaded video capturing, decoupling frame reading from processing.
+    """Handles threaded video capturing, decoupling frame reading from processing.
 
     Implements resilience features: automatic reconnection (Reconnector),
     stream stalling detection (Watchdog), and performance logging (FpsMonitor).
@@ -66,15 +63,12 @@ class CameraStream:
         self.thread = threading.Thread(target=self.update, args=(), daemon=True)
 
     def _initialize_stream(self) -> bool:
-        """
-        Initializes the video capture stream. Returns True if opened successfully.
-        """
+        """Initializes the video capture stream. Returns True if opened successfully."""
         if self.stream is not None and self.stream.isOpened():
             self.stream.release()
 
         # Force DirectShow on Windows for better hot-plug performance
-        backend = cv2.CAP_DSHOW if sys.platform == "win32" else cv2.CAP_ANY
-        self.stream = cv2.VideoCapture(self.src, backend)
+        self.stream = cv2.VideoCapture(self.src, config.CAMERA_BACKEND)
 
         if not self._is_stream_open():
             return False
@@ -96,8 +90,7 @@ class CameraStream:
         return self
 
     def update(self):
-        """
-        Thread loop: continuously reads the next available frame, orchestrated
+        """Thread loop: continuously reads the next available frame, orchestrated
         by dedicated sub-modules for monitoring and resilience.
         """
         empty_frame_count = 0

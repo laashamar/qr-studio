@@ -1,7 +1,6 @@
 # src/reporting.py
 
-"""
-Handles the aggregation, processing, and persistence of test reports.
+"""Handles the aggregation, processing, and persistence of test reports.
 Ensures thread-safe file operations and maintains a history of recent reports.
 """
 
@@ -21,8 +20,7 @@ logger = QRLogger()
 
 
 def generate_report_bundle(temp_report_path: Path, temp_cov_dir: Path) -> None:
-    """
-    Moves temporary report files to a persistent user data location, injects
+    """Moves temporary report files to a persistent user data location, injects
     navigation logic, and prunes old reports.
 
     Args:
@@ -93,8 +91,7 @@ def generate_report_bundle(temp_report_path: Path, temp_cov_dir: Path) -> None:
 
 
 def _analyze_log_health(log_path: Path) -> Tuple[int, bool]:
-    """
-    Parses the log file to determine system health.
+    """Parses the log file to determine system health.
     Returns: (error_count, is_file_missing)
     """
     error_count = 0
@@ -114,8 +111,7 @@ def _analyze_log_health(log_path: Path) -> Tuple[int, bool]:
 
 
 def _inject_navigation(html_path: Path, coverage_folder_name: str) -> None:
-    """
-    Injects CSS and 'Smart Status' navigation buttons into the HTML report.
+    """Injects CSS and 'Smart Status' navigation buttons into the HTML report.
     Uses atomic write pattern to prevent file corruption.
     """
     with open(html_path, "r", encoding="utf-8") as f:
@@ -192,8 +188,7 @@ def _inject_navigation(html_path: Path, coverage_folder_name: str) -> None:
 
 
 def _prune_old_reports(reports_dir: Path) -> None:
-    """
-    Keeps only the config.MAX_REPORT_HISTORY most recent report folders.
+    """Keeps only the config.MAX_REPORT_HISTORY most recent report folders.
     Handles file locks gracefully on Windows.
     """
     try:
@@ -219,8 +214,7 @@ def _prune_old_reports(reports_dir: Path) -> None:
 
 
 def _inject_css_into_coverage(cov_dir: Path) -> None:
-    """
-    Recursively injects the global report CSS into all HTML files
+    """Recursively injects the global report CSS into all HTML files
     in the coverage directory.
     """
     if not cov_dir.exists():

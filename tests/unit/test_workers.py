@@ -1,7 +1,6 @@
 # tests/unit/test_workers_image.py
 
-"""
-Supplemental unit tests for src/workers.py to close coverage gaps.
+"""Supplemental unit tests for src/workers.py to close coverage gaps.
 Focuses on ImageProcessingWorker, CameraDiagnosticWorker, and QRSaverWorker.
 """
 
@@ -13,13 +12,53 @@ import numpy as np
 from src.workers import (
     CameraDiagnosticWorker,
     ImageProcessingWorker,
+    QRGeneratorWorker,
     QRSaverWorker,
 )
+
+# --- QRGeneratorWorker Tests ---
+
+
+@patch("src.services.feature_manager.get_feature_manager")
+def test_qr_generator_worker_premium_missing(mock_get_manager, qtbot):
+    """Verify QRGeneratorWorker error on missing premium provider.
+
+    Ensures that missing premium features cause an error, not a silent failure.
+    """
+    # Arrange
+    content = "Premium Content"
+    error_level = "H"
+    scale = 10
+    border = 4
+
+    # Setup FeatureManager to return None for provider
+    mock_manager = Mock()
+    mock_get_manager.return_value = mock_manager
+    mock_manager.get_provider.return_value = None
+
+    worker = QRGeneratorWorker(content, error_level, scale, border)
+
+    # Act & Assert
+    with qtbot.waitSignal(worker.signals.error) as blocker:
+        worker.run()
+
+    # Validate error signal content
+    # Signal emits (exctype, value, traceback)
+    error_tuple = blocker.args[0]
+    assert error_tuple[0] is RuntimeError
+    assert (
+        str(error_tuple[1])
+        == "Premium features (High Error Correction) are not active."
+    )
+
+    # result signal should NOT be emitted
+    # (We can't easily assert "not emitted" unless we set a short timeout/expect
+    # TimeoutError, but the error signal presence confirms the exception path).
+
 
 # --- QRSaverWorker Tests ---
 
 
-@patch("src.workers.sys.modules", {})
 def test_qr_saver_worker_png_success(qtbot):
     """Test saving QR code as PNG (default format)."""
     # Arrange
@@ -40,23 +79,20 @@ def test_qr_saver_worker_png_success(qtbot):
     assert mock_qr.save.call_args[0][0] == file_path
 
 
-@patch("src.workers.sys.modules")
-def test_qr_saver_worker_svg_with_premium_handler(mock_modules, qtbot):
-    """Test SVG save with premium handler available."""
+@patch("src.services.feature_manager.get_feature_manager")
+def test_qr_saver_worker_svg_with_premium_handler(mock_get_manager, qtbot):
+    """Test SVG save with premium provider available."""
     # Arrange
     mock_qr = Mock()
     file_path = "test_output.svg"
     scale = 10
     border = 4
 
-    # Mock premium_io module
-    mock_premium_io = Mock()
-    mock_handler = Mock()
-    mock_premium_io.get_format_handler.return_value = mock_handler
-    mock_modules.__contains__ = lambda self, key: key == ".premium.premium_io"
-    mock_modules.__getitem__ = lambda self, key: (
-        mock_premium_io if key == ".premium.premium_io" else None
-    )
+    # Mock FeatureManager and Provider
+    mock_manager = Mock()
+    mock_provider = Mock()
+    mock_get_manager.return_value = mock_manager
+    mock_manager.get_provider.return_value = mock_provider
 
     worker = QRSaverWorker(mock_qr, file_path, scale, border)
 
@@ -66,20 +102,32 @@ def test_qr_saver_worker_svg_with_premium_handler(mock_modules, qtbot):
 
     # Assert
     assert blocker.args[0] == file_path
-    mock_premium_io.get_format_handler.assert_called_once_with("svg")
-    mock_handler.assert_called_once_with(mock_qr, file_path, scale, border)
-    # QR object's save should NOT be called when premium handler is used
+    # Should call provider.save_premium_file
+    mock_provider.save_premium_file.assert_called_once_with(
+        mock_qr, file_path, scale, border, dark="black", light="white"
+    )
+    # Standard save should NOT be called
     mock_qr.save.assert_not_called()
 
 
-@patch("src.workers.sys.modules", {})
-def test_qr_saver_worker_svg_without_premium(qtbot):
-    """Test SVG save falls back to default when premium not available."""
+@patch("src.services.feature_manager.get_feature_manager")
+def test_qr_saver_worker_svg_without_premium(mock_get_manager, qtbot):
+    """Test SVG save falls back to default settings if provider is missing
+    (or handled by default save if provider doesn't exist, though typically
+    SVG is premium-only, but logic allows fall-through?
+    Actually, workers.py falls through if provider is None.
+    Segno save supports SVG native too, so valid fallback).
+    """
     # Arrange
     mock_qr = Mock()
     file_path = "test_output.svg"
     scale = 10
     border = 4
+
+    # Provider is None
+    mock_manager = Mock()
+    mock_get_manager.return_value = mock_manager
+    mock_manager.get_provider.return_value = None
 
     worker = QRSaverWorker(mock_qr, file_path, scale, border)
 
@@ -89,86 +137,16 @@ def test_qr_saver_worker_svg_without_premium(qtbot):
 
     # Assert
     assert blocker.args[0] == file_path
-    # Should fall back to default save
+    # Should fall back to standard QR save (which supports SVG via Segno)
     mock_qr.save.assert_called_once()
 
 
-@patch("src.workers.sys.modules")
-def test_qr_saver_worker_svg_handler_import_error(mock_modules, qtbot):
-    """Test SVG save handles ImportError gracefully."""
-    # Arrange
-    mock_qr = Mock()
-    file_path = "test_output.svg"
-
-    # Mock premium_io but make get_format_handler raise ImportError
-    mock_premium_io = Mock()
-    mock_premium_io.get_format_handler.side_effect = ImportError("Module not found")
-    mock_modules.__contains__ = lambda self, key: key == ".premium.premium_io"
-    mock_modules.__getitem__ = lambda self, key: (
-        mock_premium_io if key == ".premium.premium_io" else None
-    )
-
-    worker = QRSaverWorker(mock_qr, file_path, 10, 4)
-
-    # Act
-    with qtbot.waitSignal(worker.signals.result) as blocker:
-        worker.run()
-
-    # Assert - Should fall back to default save
-    assert blocker.args[0] == file_path
-    mock_qr.save.assert_called_once()
-
-
-@patch("src.workers.sys.modules")
-def test_qr_saver_worker_svg_handler_attribute_error(mock_modules, qtbot):
-    """Test SVG save handles AttributeError gracefully."""
-    # Arrange
-    mock_qr = Mock()
-    file_path = "test_output.svg"
-
-    # Mock premium_io but make get_format_handler raise AttributeError
-    mock_premium_io = Mock()
-    mock_premium_io.get_format_handler.side_effect = AttributeError("No such attr")
-    mock_modules.__contains__ = lambda self, key: key == ".premium.premium_io"
-    mock_modules.__getitem__ = lambda self, key: (
-        mock_premium_io if key == ".premium.premium_io" else None
-    )
-
-    worker = QRSaverWorker(mock_qr, file_path, 10, 4)
-
-    # Act
-    with qtbot.waitSignal(worker.signals.result) as blocker:
-        worker.run()
-
-    # Assert - Should fall back to default save
-    assert blocker.args[0] == file_path
-    mock_qr.save.assert_called_once()
-
-
-@patch("src.workers.sys.modules")
-def test_qr_saver_worker_svg_handler_returns_none(mock_modules, qtbot):
-    """Test SVG save when premium handler lookup returns None."""
-    # Arrange
-    mock_qr = Mock()
-    file_path = "test_output.svg"
-
-    # Mock premium_io with get_format_handler returning None
-    mock_premium_io = Mock()
-    mock_premium_io.get_format_handler.return_value = None
-    mock_modules.__contains__ = lambda self, key: key == ".premium.premium_io"
-    mock_modules.__getitem__ = lambda self, key: (
-        mock_premium_io if key == ".premium.premium_io" else None
-    )
-
-    worker = QRSaverWorker(mock_qr, file_path, 10, 4)
-
-    # Act
-    with qtbot.waitSignal(worker.signals.result) as blocker:
-        worker.run()
-
-    # Assert - Should fall back to default save when handler is None
-    assert blocker.args[0] == file_path
-    mock_qr.save.assert_called_once()
+# Removed stale tests:
+# - test_qr_saver_worker_svg_handler_import_error
+# - test_qr_saver_worker_svg_handler_attribute_error
+# - test_qr_saver_worker_svg_handler_returns_none
+# These tested generic exception handling of valid module loading which is now
+# encapsulated in FeatureManager or Provider. The worker just sees Provider or None.
 
 
 # --- ImageProcessingWorker Tests ---
@@ -176,9 +154,7 @@ def test_qr_saver_worker_svg_handler_returns_none(mock_modules, qtbot):
 
 @patch("src.workers.cv2")
 def test_image_processing_worker_success(mock_cv2, qtbot):
-    """
-    Verify ImageProcessingWorker correctly processes a valid image.
-    """
+    """Verify ImageProcessingWorker correctly processes a valid image."""
     # 1. Setup Mock Image (10x10 RGB)
     fake_img = np.zeros((10, 10, 3), dtype=np.uint8)
     mock_cv2.imread.return_value = fake_img
@@ -206,9 +182,7 @@ def test_image_processing_worker_success(mock_cv2, qtbot):
 
 @patch("src.workers.cv2")
 def test_image_processing_worker_load_failure(mock_cv2, qtbot):
-    """
-    Verify handling of invalid image paths (imread returns None).
-    """
+    """Verify handling of invalid image paths (imread returns None)."""
     mock_cv2.imread.return_value = None
 
     worker = ImageProcessingWorker("invalid_path.png")
@@ -226,8 +200,7 @@ def test_image_processing_worker_load_failure(mock_cv2, qtbot):
 
 @patch("src.workers.CameraStream")
 def test_diagnostic_worker_cv2_error(MockStream, qtbot):
-    """
-    Verify that specific cv2.errors during probing are caught and logged,
+    """Verify that specific cv2.errors during probing are caught and logged,
     not crashing the thread.
     """
     # Simulate a camera that throws a cv2.error on init
@@ -246,9 +219,7 @@ def test_diagnostic_worker_cv2_error(MockStream, qtbot):
 
 @patch("src.workers.CameraStream")
 def test_diagnostic_worker_generic_exception(MockStream, qtbot):
-    """
-    Verify that generic exceptions during probing are caught.
-    """
+    """Verify that generic exceptions during probing are caught."""
     # Simulate a generic Python error
     MockStream.side_effect = RuntimeError("Unexpected driver failure")
 
@@ -263,9 +234,7 @@ def test_diagnostic_worker_generic_exception(MockStream, qtbot):
 @patch("src.workers.CameraStream")
 @patch("src.workers.config")
 def test_diagnostic_worker_successful_detection(mock_config, MockStream, qtbot):
-    """
-    Verify successful camera detection workflow.
-    """
+    """Verify successful camera detection workflow."""
     # Configure
     mock_config.MAX_CAMERA_INDEX_CHECK = 1
     mock_config.CAMERA_DEFAULT_WIDTH = 640
@@ -300,9 +269,7 @@ def test_diagnostic_worker_successful_detection(mock_config, MockStream, qtbot):
 @patch("src.workers.CameraStream")
 @patch("src.workers.config")
 def test_diagnostic_worker_camera_stream_not_opened(mock_config, MockStream, qtbot):
-    """
-    Verify handling when camera stream fails to open.
-    """
+    """Verify handling when camera stream fails to open."""
     mock_config.MAX_CAMERA_INDEX_CHECK = 0
 
     mock_stream = Mock()

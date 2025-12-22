@@ -1,26 +1,25 @@
 # tests/unit/test_premium_io.py
-"""
-Unit tests for .premium/premium_io.py
+"""Unit tests for premium/premium_io.py
 Tests SVG export and format handler functionality.
 """
 
 from unittest.mock import Mock
 
+# Import the module under test
+# We need to import it conditionally since it's in premium
+import pytest
 import segno
 
 from src import styles
 
 # Import the module under test
-# We need to import it conditionally since it's in .premium
 try:
-    from .premium import premium_io
+    from premium import premium_io
 except ImportError:
-    import sys
-    from pathlib import Path
-
-    premium_path = Path(__file__).parent.parent.parent / ".premium"
-    sys.path.insert(0, str(premium_path))
-    import premium_io
+    pytest.skip(
+        "Premium package not found (local only), skipping tests.",
+        allow_module_level=True,
+    )
 
 
 class TestSaveSvg:

@@ -118,8 +118,7 @@ def test_email_dialog_initial_data(qtbot):
 
 
 def test_phone_dialog(qtbot):
-    """
-    Test PhoneDialog initialization and data retrieval.
+    """Test PhoneDialog initialization and data retrieval.
     Mocks SettingsManager to ensure deterministic default values.
     """
     # Mock SettingsManager to return standard config values regardless of

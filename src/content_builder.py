@@ -1,6 +1,5 @@
 # src/content_builder.py
-"""
-Content builders for non-text QR types.
+"""Content builders for non-text QR types.
 
 Each builder is stateless and responsible for producing a content string
 that QR generation workers can consume.
@@ -28,8 +27,7 @@ class Builder(Protocol):
 
 
 class EmailContentBuilder:
-    """
-    Builds email QR content.
+    """Builds email QR content.
 
     Primary path uses segno helpers; if helpers are unavailable/changed,
     fall back to a simple mailto: link, preserving prior behavior.
@@ -74,8 +72,7 @@ CONTENT_BUILDERS = {
 
 
 def register_builder(key: str, builder: Builder):
-    """
-    Register a content builder dynamically.
+    """Register a content builder dynamically.
 
     This allows premium features to register their builders at runtime
     when activated via a valid license.
@@ -88,8 +85,7 @@ def register_builder(key: str, builder: Builder):
 
 
 def get_builder(key: str) -> Builder | None:
-    """
-    Get a registered content builder.
+    """Get a registered content builder.
 
     Args:
         key: Builder key (e.g., config.QR_TYPE_WIFI)
@@ -101,8 +97,7 @@ def get_builder(key: str) -> Builder | None:
 
 
 def has_builder(key: str) -> bool:
-    """
-    Check if a content builder is registered.
+    """Check if a content builder is registered.
 
     Args:
         key: Builder key (e.g., config.QR_TYPE_WIFI)

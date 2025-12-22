@@ -1,6 +1,5 @@
 # tests/unit/test_fps_monitor.py
-"""
-Unit tests for the FpsMonitor module in the camera infrastructure.
+"""Unit tests for the FpsMonitor module in the camera infrastructure.
 Mocks time and logger to test FPS calculation deterministically.
 """
 

@@ -1,21 +1,23 @@
 # tests/unit/test_premium_builders.py
-"""
-Unit tests for .premium/premium_builders.py
+"""Unit tests for premium/premium_builders.py
 Tests WiFi and vCard content builders.
 """
 
 from unittest.mock import patch
 
 # Import the module under test
-try:
-    from .premium import premium_builders
-except ImportError:
-    import sys
-    from pathlib import Path
+# Import the module under test
+import pytest
 
-    premium_path = Path(__file__).parent.parent.parent / ".premium"
-    sys.path.insert(0, str(premium_path))
-    import premium_builders
+# Standard absolute import now possible after renaming premium -> premium
+# and ensuring project root is in PYTHONPATH or creating tests/__init__.py
+try:
+    from premium import premium_builders
+except ImportError:
+    pytest.skip(
+        "Premium package not found (local only), skipping tests.",
+        allow_module_level=True,
+    )
 
 
 class TestWiFiContentBuilder:
@@ -25,7 +27,7 @@ class TestWiFiContentBuilder:
         """Set up test fixtures."""
         self.builder = premium_builders.WiFiContentBuilder()
 
-    @patch("premium_builders.helpers.make_wifi_data")
+    @patch("segno.helpers.make_wifi_data")
     def test_wifi_builder_with_wpa(self, mock_make_wifi):
         """Verify WPA network configuration is built correctly."""
         # Arrange
@@ -50,7 +52,7 @@ class TestWiFiContentBuilder:
         )
         assert result == "WIFI:S:MyNetwork;T:WPA;P:password123;;"
 
-    @patch("premium_builders.helpers.make_wifi_data")
+    @patch("segno.helpers.make_wifi_data")
     def test_wifi_builder_with_wpa3(self, mock_make_wifi):
         """Verify WPA3 network configuration is built correctly."""
         # Arrange
@@ -73,7 +75,7 @@ class TestWiFiContentBuilder:
             hidden=False,
         )
 
-    @patch("premium_builders.helpers.make_wifi_data")
+    @patch("segno.helpers.make_wifi_data")
     def test_wifi_builder_with_no_password(self, mock_make_wifi):
         """Verify open network (nopass) is handled correctly."""
         # Arrange
@@ -97,7 +99,7 @@ class TestWiFiContentBuilder:
             hidden=False,
         )
 
-    @patch("premium_builders.helpers.make_wifi_data")
+    @patch("segno.helpers.make_wifi_data")
     def test_wifi_builder_with_hidden_network(self, mock_make_wifi):
         """Verify hidden SSID is handled correctly."""
         # Arrange
@@ -120,7 +122,7 @@ class TestWiFiContentBuilder:
             hidden=True,
         )
 
-    @patch("premium_builders.helpers.make_wifi_data")
+    @patch("segno.helpers.make_wifi_data")
     def test_wifi_builder_empty_ssid(self, mock_make_wifi):
         """Verify empty SSID is passed through correctly."""
         # Arrange
@@ -143,7 +145,7 @@ class TestWiFiContentBuilder:
             hidden=False,
         )
 
-    @patch("premium_builders.helpers.make_wifi_data")
+    @patch("segno.helpers.make_wifi_data")
     def test_wifi_builder_missing_keys(self, mock_make_wifi):
         """Verify missing dictionary keys are handled gracefully."""
         # Arrange
@@ -170,7 +172,7 @@ class TestVCardContentBuilder:
         """Set up test fixtures."""
         self.builder = premium_builders.VCardContentBuilder()
 
-    @patch("premium_builders.helpers.make_vcard_data")
+    @patch("segno.helpers.make_vcard_data")
     def test_vcard_builder_minimal(self, mock_make_vcard):
         """Verify vCard with name only is built correctly."""
         # Arrange
@@ -186,7 +188,7 @@ class TestVCardContentBuilder:
         assert call_kwargs["name"] == "John Doe"
         assert call_kwargs["displayname"] == "John Doe"
 
-    @patch("premium_builders.helpers.make_vcard_data")
+    @patch("segno.helpers.make_vcard_data")
     def test_vcard_builder_full_contact(self, mock_make_vcard):
         """Verify vCard with all fields is built correctly."""
         # Arrange
@@ -225,7 +227,7 @@ class TestVCardContentBuilder:
             country="USA",
         )
 
-    @patch("premium_builders.helpers.make_vcard_data")
+    @patch("segno.helpers.make_vcard_data")
     def test_vcard_builder_partial_contact(self, mock_make_vcard):
         """Verify vCard with partial fields is built correctly."""
         # Arrange
@@ -247,7 +249,7 @@ class TestVCardContentBuilder:
         assert call_kwargs["org"] is None
         assert call_kwargs["title"] is None
 
-    @patch("premium_builders.helpers.make_vcard_data")
+    @patch("segno.helpers.make_vcard_data")
     def test_vcard_builder_empty_name(self, mock_make_vcard):
         """Verify vCard with empty name is handled."""
         # Arrange
@@ -262,7 +264,7 @@ class TestVCardContentBuilder:
         assert call_kwargs["name"] == ""
         assert call_kwargs["displayname"] == ""
 
-    @patch("premium_builders.helpers.make_vcard_data")
+    @patch("segno.helpers.make_vcard_data")
     def test_vcard_builder_displayname_fallback(self, mock_make_vcard):
         """Verify displayname falls back to name if not provided."""
         # Arrange
@@ -277,7 +279,7 @@ class TestVCardContentBuilder:
         call_kwargs = mock_make_vcard.call_args[1]
         assert call_kwargs["displayname"] == "Alice Wonder"
 
-    @patch("premium_builders.helpers.make_vcard_data")
+    @patch("segno.helpers.make_vcard_data")
     def test_vcard_builder_custom_displayname(self, mock_make_vcard):
         """Verify custom displayname overrides name."""
         # Arrange
@@ -295,7 +297,7 @@ class TestVCardContentBuilder:
         assert call_kwargs["name"] == "Robert Smith"
         assert call_kwargs["displayname"] == "Bob Smith"
 
-    @patch("premium_builders.helpers.make_vcard_data")
+    @patch("segno.helpers.make_vcard_data")
     def test_vcard_builder_missing_keys(self, mock_make_vcard):
         """Verify missing dictionary keys return None for optional fields."""
         # Arrange

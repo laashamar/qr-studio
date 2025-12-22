@@ -1,7 +1,6 @@
 # tests/integration/test_generator_ui.py
 
-"""
-Integration tests for the Generator Tab.
+"""Integration tests for the Generator Tab.
 Simulates user interaction and checks UI state updates.
 """
 
@@ -33,8 +32,7 @@ def test_initial_state(qtbot):
 
 
 def test_input_triggers_preview_refresh(qtbot):
-    """
-    Simulate typing text and verify that the preview update logic triggers.
+    """Simulate typing text and verify that the preview update logic triggers.
     Note: Since generation is threaded, we rely on the state change or specific signal.
     """
     widget = GeneratorTab()

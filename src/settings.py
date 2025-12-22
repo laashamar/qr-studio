@@ -1,4 +1,8 @@
 # src/settings.py
+"""
+Global settings and configuration loading for the application.
+"""
+
 from typing import List
 
 from PySide6.QtCore import QSettings
@@ -7,8 +11,7 @@ from src import config
 
 
 class SettingsManager:
-    """
-    Manages application settings using QSettings.
+    """Manages application settings using QSettings.
     Handles persistence for first-run status and country code preferences.
     """
 
@@ -26,8 +29,7 @@ class SettingsManager:
         self.settings.setValue("setup_completed", True)
 
     def get_country_codes(self) -> List[str]:
-        """
-        Retrieve the list of enabled country codes.
+        """Retrieve the list of enabled country codes.
         Returns the default list from config if not set.
         """
         codes = self.settings.value("country_codes")
@@ -52,8 +54,7 @@ class SettingsManager:
         self.settings.clear()
 
     def get_known_cameras(self) -> list:
-        """
-        Retrieve the list of previously detected cameras.
+        """Retrieve the list of previously detected cameras.
         Returns: A list of tuples [(name, index), ...].
         """
         data = self.settings.value("known_cameras", [])

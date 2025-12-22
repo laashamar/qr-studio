@@ -1,8 +1,6 @@
 # tests/unit/test_image_reader.py
 
-"""
-Unit tests for the ImageReaderTab UI.
-"""
+"""Unit tests for the ImageReaderTab UI."""
 
 from unittest.mock import MagicMock, patch
 
