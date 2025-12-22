@@ -30,6 +30,9 @@ def main():  # pragma: no cover
     # Apply global stylesheet derived from farger.txt (Section 1)
     app.setStyleSheet(styles.MAIN_APP_STYLESHEET)
 
+    # Ensure application data directory exists
+    config.USER_DATA_DIR.mkdir(parents=True, exist_ok=True)
+
     # License Check - activate premium features if valid license exists
     key = get_license_key()
     if key and validate_license(key):

@@ -17,7 +17,6 @@ WINDOW_DEFAULT_HEIGHT = 600
 # --- App Data Paths ---
 APP_NAME = "QR-Studio"
 USER_DATA_DIR = pathlib.Path(platformdirs.user_data_dir(APP_NAME))
-USER_DATA_DIR.mkdir(parents=True, exist_ok=True)
 LOG_DIR = USER_DATA_DIR
 SAVE_DIR_PNG = USER_DATA_DIR / "png"
 SAVE_DIR_SVG = USER_DATA_DIR / "svg"
