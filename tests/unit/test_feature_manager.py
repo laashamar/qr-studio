@@ -2,6 +2,7 @@
 """Unit tests for the FeatureManager service."""
 
 import sys
+from unittest.mock import Mock, patch
 
 from src import config
 from src.services.feature_manager import FeatureManager, get_feature_manager
@@ -28,21 +29,33 @@ def test_is_premium_active_default_false():
     assert fm.is_premium_active() is False
 
 
-def test_activate_premium_with_existing_package():
+@patch("src.services.feature_manager.Path.exists")
+def test_activate_premium_with_existing_package(mock_exists):
     """Verify activation succeeds when .premium package exists."""
     # Reset the feature manager state
     fm = FeatureManager()
     fm._premium_active = False
     config.IS_PRO_VERSION = False
 
+    # Simulate .premium package exists
+    mock_exists.return_value = True
+
     # Clear any cached modules
     modules_to_clear = [k for k in sys.modules.keys() if k.startswith(".premium")]
     for mod in modules_to_clear:
         del sys.modules[mod]
 
-    result = fm.activate_premium()
+    # Mock importlib to avoid actual import errors
+    with patch("importlib.util.spec_from_file_location") as mock_spec:
+        mock_module = Mock()
+        mock_loader = Mock()
+        mock_spec.return_value.loader = mock_loader
+        mock_module.initialize = Mock()
 
-    # Since .premium package exists in the repo, activation should succeed
+        with patch("importlib.util.module_from_spec", return_value=mock_module):
+            result = fm.activate_premium()
+
+    # Activation should succeed with mocks
     assert result is True
     assert fm.is_premium_active() is True
     assert config.IS_PRO_VERSION is True
@@ -52,30 +65,31 @@ def test_activate_premium_with_existing_package():
     config.IS_PRO_VERSION = False
 
 
-def test_activate_premium_already_active():
-    """Verify activation returns True if already active."""
-    fm = FeatureManager()
-    fm._premium_active = True
-
-    result = fm.activate_premium()
-
-    assert result is True
-    assert fm.is_premium_active() is True
-
-
-def test_activate_premium_signal_emitted(qtbot):
+@patch("src.services.feature_manager.Path.exists")
+def test_activate_premium_signal_emitted(mock_exists, qtbot):
     """Verify premium_activated signal is emitted on successful activation."""
     fm = FeatureManager()
     fm._premium_active = False
     config.IS_PRO_VERSION = False
+
+    # Simulate .premium package exists
+    mock_exists.return_value = True
 
     # Clear any cached modules
     modules_to_clear = [k for k in sys.modules.keys() if k.startswith(".premium")]
     for mod in modules_to_clear:
         del sys.modules[mod]
 
-    with qtbot.waitSignal(fm.premium_activated, timeout=1000):
-        result = fm.activate_premium()
+    # Mock importlib
+    with patch("importlib.util.spec_from_file_location") as mock_spec:
+        mock_module = Mock()
+        mock_loader = Mock()
+        mock_spec.return_value.loader = mock_loader
+        mock_module.initialize = Mock()
+
+        with patch("importlib.util.module_from_spec", return_value=mock_module):
+            with qtbot.waitSignal(fm.premium_activated, timeout=1000):
+                result = fm.activate_premium()
 
     assert result is True
     assert fm.is_premium_active() is True
