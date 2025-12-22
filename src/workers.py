@@ -6,7 +6,6 @@ to prevent freezing the main GUI thread.
 """
 
 import io
-import sys
 
 import cv2
 import segno
@@ -210,7 +209,9 @@ class CameraDiagnosticWorker(SafeRunnable):
                         results[i] = {
                             "available": True,
                             "backend": (
-                                "CAP_DSHOW" if sys.platform == "win32" else "CAP_ANY"
+                                "CAP_DSHOW"
+                                if config.CAMERA_BACKEND == cv2.CAP_DSHOW
+                                else "CAP_ANY"
                             ),
                             "resolution": (
                                 config.CAMERA_DEFAULT_WIDTH,

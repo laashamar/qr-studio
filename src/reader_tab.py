@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from src import styles
+from src import config, styles
 from src.camera.detector import CameraDetectorWorker
 from src.camera.diagnostics import CameraErrorWidget
 from src.camera.worker import CameraWorker
@@ -93,7 +93,7 @@ class ReaderTab(QWidget):
             f"color: {styles.QR_COLOR_LIGHT}; "
             f"border: 1px solid {styles.PALETTE_CONTAINER};"
         )
-        self.lbl_feed.setMinimumSize(400, 300)
+        self.lbl_feed.setMinimumSize(*styles.CAMERA_FEED_MIN_SIZE)
         self.lbl_feed.setScaledContents(True)
         self.feed_stack.addWidget(self.lbl_feed)
 
@@ -286,7 +286,7 @@ class ReaderTab(QWidget):
 
         # Auto-Recovery: If camera open failed, it might be a stale cache.
         # "Could not open camera" is the specific message from CameraWorker.
-        if "Could not open camera" in err_str:
+        if config.ERR_MSG_CAMERA_OPEN_FAILED in err_str:
             self.logger.warning(
                 "Camera open failed. Cache might be stale. Re-scanning."
             )

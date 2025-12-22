@@ -3,7 +3,6 @@
 Orchestrates reconnection, watchdog, and FPS monitoring logic.
 """
 
-import sys
 import threading
 import typing as t
 
@@ -69,8 +68,7 @@ class CameraStream:
             self.stream.release()
 
         # Force DirectShow on Windows for better hot-plug performance
-        backend = cv2.CAP_DSHOW if sys.platform == "win32" else cv2.CAP_ANY
-        self.stream = cv2.VideoCapture(self.src, backend)
+        self.stream = cv2.VideoCapture(self.src, config.CAMERA_BACKEND)
 
         if not self._is_stream_open():
             return False

@@ -66,8 +66,6 @@ def test_reporting_prune_permission_error(mock_logger, mock_rmtree, tmp_path):
 
 
 @patch("src.camera.stream.cv2.VideoCapture")
-@patch("src.camera.stream.sys.platform", "win32")
-@patch("src.camera.stream.cv2.CAP_DSHOW", 700)
 def test_camera_stream_read_exception(mock_capture, qtbot):
     """Verify stream handles unexpected read exceptions gracefully."""
     # Setup mock stream

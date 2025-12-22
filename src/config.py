@@ -129,12 +129,25 @@ CAMERA_DEFAULT_WIDTH = 640
 CAMERA_DEFAULT_HEIGHT = 480
 DIAGNOSTIC_LOG_FILENAME = "camera_diagnostic.log"
 
+# Centralized Backend Logic
+import cv2  # noqa: E402
+
+CAMERA_BACKEND = cv2.CAP_DSHOW if sys.platform == "win32" else cv2.CAP_ANY
+
+# Error Messages
+ERR_MSG_CAMERA_OPEN_FAILED = "Could not open camera"
+
 # --- Stability & Logging ---
 LOG_FILENAME = "qr_studio.log"
 WATCHDOG_TIMEOUT_MS = 2000  # Time without frames before warning
+WATCHDOG_TIMEOUT_S = WATCHDOG_TIMEOUT_MS / 1000.0
+WATCHDOG_GRACE_PERIOD_S = 0.1
+
 FPS_LOG_INTERVAL_S = 10  # Interval for FPS stats
 MAX_RECONNECT_ATTEMPTS = 3
 RECONNECT_DELAY_MS = 500
+RECONNECT_DELAY_S = RECONNECT_DELAY_MS / 1000.0
+
 MAX_EMPTY_FRAMES = 5
 CAMERA_THREAD_JOIN_TIMEOUT_S = 3  # Timeout for joining camera thread on stop
 

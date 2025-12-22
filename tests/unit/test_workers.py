@@ -59,7 +59,6 @@ def test_qr_generator_worker_premium_missing(mock_get_manager, qtbot):
 # --- QRSaverWorker Tests ---
 
 
-@patch("src.workers.sys.modules", {})
 def test_qr_saver_worker_png_success(qtbot):
     """Test saving QR code as PNG (default format)."""
     # Arrange
