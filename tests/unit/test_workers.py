@@ -12,8 +12,49 @@ import numpy as np
 from src.workers import (
     CameraDiagnosticWorker,
     ImageProcessingWorker,
+    QRGeneratorWorker,
     QRSaverWorker,
 )
+
+# --- QRGeneratorWorker Tests ---
+
+
+@patch("src.services.feature_manager.get_feature_manager")
+def test_qr_generator_worker_premium_missing(mock_get_manager, qtbot):
+    """Verify QRGeneratorWorker error on missing premium provider.
+
+    Ensures that missing premium features cause an error, not a silent failure.
+    """
+    # Arrange
+    content = "Premium Content"
+    error_level = "H"
+    scale = 10
+    border = 4
+
+    # Setup FeatureManager to return None for provider
+    mock_manager = Mock()
+    mock_get_manager.return_value = mock_manager
+    mock_manager.get_provider.return_value = None
+
+    worker = QRGeneratorWorker(content, error_level, scale, border)
+
+    # Act & Assert
+    with qtbot.waitSignal(worker.signals.error) as blocker:
+        worker.run()
+
+    # Validate error signal content
+    # Signal emits (exctype, value, traceback)
+    error_tuple = blocker.args[0]
+    assert error_tuple[0] is RuntimeError
+    assert (
+        str(error_tuple[1])
+        == "Premium features (High Error Correction) are not active."
+    )
+
+    # result signal should NOT be emitted
+    # (We can't easily assert "not emitted" unless we set a short timeout/expect
+    # TimeoutError, but the error signal presence confirms the exception path).
+
 
 # --- QRSaverWorker Tests ---
 

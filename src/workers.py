@@ -45,8 +45,9 @@ class QRGeneratorWorker(SafeRunnable):
             provider = get_feature_manager().get_provider()
             if not provider:
                 # Should be caught by UI, but safety result
-                self.signals.result.emit(None)  # Or raise error
-                return
+                raise RuntimeError(
+                    "Premium features (High Error Correction) are not active."
+                )
 
             qr = provider.generate_premium_qr(self.content, self.error_level)
 
