@@ -161,6 +161,13 @@ def test_camera_stream_thread_cleanup(
         del stream
         gc.collect()
 
+        # Critical: Reset mocks to clear accumulated call history
+        # Mocks record every call, and in a tight thread loop this grows memory rapidly
+        mock_cap.reset_mock()
+        MockFpsMonitor.return_value.reset_mock()
+        MockWatchdog.return_value.reset_mock()
+        MockReconnector.return_value.reset_mock()
+
     gc.collect()
     gc.collect()
 
