@@ -1,7 +1,6 @@
 # src/config.py
 
-"""
-Configuration constants for the QR Studio application.
+"""Configuration constants for the QR Studio application.
 Centralizes all hardcoded values to ensure easy maintenance and consistency.
 """
 
@@ -24,12 +23,12 @@ SAVE_DIR_SVG = USER_DATA_DIR / "svg"
 
 
 # --- QR Generator Settings ---
-# Mapping for Segno error levels
+# Mapping for Segno error levels with premium metadata
 QR_ERROR_LEVELS = {
-    "L (Low)": "L",
-    "M (Medium)": "M",
-    "Q (Quartile)": "Q",
-    "H (High)": "H",
+    "L (Low)": {"value": "L", "premium": False},
+    "M (Medium)": {"value": "M", "premium": False},
+    "Q (Quartile)": {"value": "Q", "premium": True},
+    "H (High)": {"value": "H", "premium": True},
 }
 
 # Default settings for the UI controls
@@ -47,6 +46,12 @@ QR_BORDER_DEFAULT = 4
 DEFAULT_SAVE_FILENAME = "qr_code.svg"
 FILE_DIALOG_FILTER = "SVG Image (*.svg);;PNG Image (*.png);;PDF Document (*.pdf)"
 IMAGE_FILE_FILTER = "Images (*.png *.jpg *.jpeg *.bmp)"
+
+# Output formats with premium metadata
+OUTPUT_FORMATS = {
+    "PNG": {"extension": "png", "premium": False},
+    "SVG": {"extension": "svg", "premium": True},
+}
 
 # --- Wi-Fi Encryption Settings ---
 WIFI_ENC_NONE = "nopass"
@@ -67,13 +72,14 @@ QR_TYPE_EMAIL = "email"
 QR_TYPE_PHONE = "phone"
 QR_TYPE_SMS = "sms"
 
+# QR Types with premium metadata
 QR_TYPES = {
-    "Text / URL": QR_TYPE_TEXT,
-    "Wi-Fi Network": QR_TYPE_WIFI,
-    "vCard (Contact)": QR_TYPE_VCARD,
-    "E-mail": QR_TYPE_EMAIL,
-    "Phone Number": QR_TYPE_PHONE,
-    "SMS Message": QR_TYPE_SMS,
+    "Text / URL": {"id": QR_TYPE_TEXT, "premium": False},
+    "Wi-Fi Network": {"id": QR_TYPE_WIFI, "premium": True},
+    "vCard (Contact)": {"id": QR_TYPE_VCARD, "premium": True},
+    "E-mail": {"id": QR_TYPE_EMAIL, "premium": False},
+    "Phone Number": {"id": QR_TYPE_PHONE, "premium": False},
+    "SMS Message": {"id": QR_TYPE_SMS, "premium": False},
 }
 
 COUNTRY_CODES = [
@@ -97,8 +103,7 @@ MAX_REPORT_HISTORY = 10
 
 
 def get_base_path():
-    """
-    Returns the base path for resources, handling both development (script)
+    """Returns the base path for resources, handling both development (script)
     and production (PyInstaller exe) environments.
     """
     if getattr(sys, "frozen", False):
@@ -124,14 +129,27 @@ CAMERA_DEFAULT_WIDTH = 640
 CAMERA_DEFAULT_HEIGHT = 480
 DIAGNOSTIC_LOG_FILENAME = "camera_diagnostic.log"
 
+# Centralized Backend Logic
+import cv2  # noqa: E402
+
+CAMERA_BACKEND = cv2.CAP_DSHOW if sys.platform == "win32" else cv2.CAP_ANY
+
+# Error Messages
+ERR_MSG_CAMERA_OPEN_FAILED = "Could not open camera"
+
 # --- Stability & Logging ---
 LOG_FILENAME = "qr_studio.log"
 WATCHDOG_TIMEOUT_MS = 2000  # Time without frames before warning
+WATCHDOG_TIMEOUT_S = WATCHDOG_TIMEOUT_MS / 1000.0
+WATCHDOG_GRACE_PERIOD_S = 0.1
+
 FPS_LOG_INTERVAL_S = 10  # Interval for FPS stats
 MAX_RECONNECT_ATTEMPTS = 3
 RECONNECT_DELAY_MS = 500
+RECONNECT_DELAY_S = RECONNECT_DELAY_MS / 1000.0
+
 MAX_EMPTY_FRAMES = 5
 CAMERA_THREAD_JOIN_TIMEOUT_S = 3  # Timeout for joining camera thread on stop
 
-# --- License ---
-IS_PRO_VERSION = False
+# --- License & Premium Features ---
+IS_PRO_VERSION = False  # Global state set by FeatureManager on activation

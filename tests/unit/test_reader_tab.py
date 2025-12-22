@@ -1,7 +1,6 @@
 # tests/unit/test_reader_tab.py
 
-"""
-Unit tests for ReaderTab UI coordination.
+"""Unit tests for ReaderTab UI coordination.
 Tests UI interactions, state management, and worker orchestration.
 """
 
@@ -20,9 +19,7 @@ from src.reader_tab import ReaderTab
 
 # Anchor: reader-tab-init
 def test_reader_tab_ui_initialization(qtbot):
-    """
-    Verify ReaderTab UI elements are initialized correctly.
-    """
+    """Verify ReaderTab UI elements are initialized correctly."""
     # Patch start_camera_detection to prevent thread spawning
     with patch.object(ReaderTab, "start_camera_detection") as mock_start:
         # Patch SettingsManager to return no cameras
@@ -48,9 +45,7 @@ def test_reader_tab_ui_initialization(qtbot):
 
 # Anchor: reader-tab-init-no-cache
 def test_reader_tab_ui_initialization_no_cache(qtbot):
-    """
-    Verify ReaderTab UI initialization when settings are empty.
-    """
+    """Verify ReaderTab UI initialization when settings are empty."""
     with patch("src.reader_tab.SettingsManager") as MockSettings:
         # Mock empty cache
         MockSettings.return_value.get_known_cameras.return_value = []
@@ -84,8 +79,7 @@ def mock_detector_worker_start(widget):
     autospec=True,
 )
 def test_reader_tab_start_stop_logic(mock_start_detection, qtbot):
-    """
-    Test the interaction between UI buttons and the worker lifecycle
+    """Test the interaction between UI buttons and the worker lifecycle
     with camera selection.
     """
     # Note: mocking start_camera_detection handles the Detector thread.
@@ -143,9 +137,7 @@ def test_reader_tab_start_stop_logic(mock_start_detection, qtbot):
 
 # Anchor: reader-tab-handle-detection
 def test_reader_tab_handle_detection(qtbot):
-    """
-    Test that text updates and clipboard button enables when code is detected.
-    """
+    """Test that text updates and clipboard button enables when code is detected."""
     # Prevent auto-start of detector thread
     with patch.object(ReaderTab, "start_camera_detection"):
         widget = ReaderTab()
@@ -168,9 +160,7 @@ def test_reader_tab_handle_detection(qtbot):
 
 # Anchor: reader-tab-handle-error
 def test_reader_tab_handle_error(qtbot):
-    """
-    Test error handling popup logic.
-    """
+    """Test error handling popup logic."""
     # Prevent auto-start of detector thread
     with patch.object(ReaderTab, "start_camera_detection"):
         widget = ReaderTab()
@@ -195,9 +185,7 @@ def test_reader_tab_handle_error(qtbot):
 
 # Anchor: reader-tab-clipboard
 def test_reader_tab_copy_clipboard(qtbot):
-    """
-    Test that the clipboard method copies the correct text.
-    """
+    """Test that the clipboard method copies the correct text."""
     # Prevent auto-start of detector thread to avoid Heap Corruption
     with patch.object(ReaderTab, "start_camera_detection"):
         widget = ReaderTab()
@@ -217,9 +205,7 @@ def test_reader_tab_copy_clipboard(qtbot):
 
 # Anchor: reader-tab-diagnostics
 def test_reader_tab_run_diagnostics(qtbot):
-    """
-    Test that run_diagnostics updates UI and starts the worker.
-    """
+    """Test that run_diagnostics updates UI and starts the worker."""
     with patch.object(ReaderTab, "start_camera_detection"):
         widget = ReaderTab()
         qtbot.addWidget(widget)
@@ -248,9 +234,7 @@ def test_reader_tab_run_diagnostics(qtbot):
 
 # Anchor: reader-tab-diagnostic-success
 def test_reader_tab_handle_diagnostic_result_success(qtbot):
-    """
-    Test handling a diagnostic report with available cameras.
-    """
+    """Test handling a diagnostic report with available cameras."""
     with patch.object(ReaderTab, "start_camera_detection"):
         widget = ReaderTab()
         qtbot.addWidget(widget)
@@ -279,9 +263,7 @@ def test_reader_tab_handle_diagnostic_result_success(qtbot):
 
 # Anchor: reader-tab-diagnostic-failure
 def test_reader_tab_handle_diagnostic_result_failure(qtbot):
-    """
-    Test handling a diagnostic report with NO available cameras.
-    """
+    """Test handling a diagnostic report with NO available cameras."""
     with patch.object(ReaderTab, "start_camera_detection"):
         widget = ReaderTab()
         qtbot.addWidget(widget)
@@ -301,9 +283,7 @@ def test_reader_tab_handle_diagnostic_result_failure(qtbot):
 
 # Anchor: reader-tab-switch-camera
 def test_reader_tab_switch_camera(qtbot):
-    """
-    Test switching the camera via the diagnostic result action.
-    """
+    """Test switching the camera via the diagnostic result action."""
     with patch.object(ReaderTab, "start_camera_detection"):
         widget = ReaderTab()
         qtbot.addWidget(widget)

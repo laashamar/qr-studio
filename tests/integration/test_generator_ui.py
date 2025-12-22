@@ -1,7 +1,6 @@
 # tests/integration/test_generator_ui.py
 
-"""
-Integration tests for the Generator Tab.
+"""Integration tests for the Generator Tab.
 Simulates user interaction and checks UI state updates.
 """
 
@@ -33,8 +32,7 @@ def test_initial_state(qtbot):
 
 
 def test_input_triggers_preview_refresh(qtbot):
-    """
-    Simulate typing text and verify that the preview update logic triggers.
+    """Simulate typing text and verify that the preview update logic triggers.
     Note: Since generation is threaded, we rely on the state change or specific signal.
     """
     widget = GeneratorTab()
@@ -92,8 +90,8 @@ def test_type_change_updates_ui(qtbot):
 
     # Mock open_input_dialog to prevent blocking
     with patch.object(widget, "open_input_dialog") as mock_dialog:
-        # Switch to Wi-Fi
-        index = widget.type_combo.findText("Wi-Fi Network")
+        # Switch to Email (free feature with dialog)
+        index = widget.type_combo.findText("E-mail")
         widget.type_combo.setCurrentIndex(index)
 
         assert widget.content_stack.currentIndex() == 1
@@ -117,17 +115,17 @@ def test_dialog_interaction(qtbot):
     widget.show()
 
     # Mock the dialog execution BEFORE triggering the type change
-    with patch("src.dialogs.WifiDialog") as MockDialog:
+    with patch("src.dialogs.EmailDialog") as MockDialog:
         mock_instance = MockDialog.return_value
         mock_instance.exec.return_value = QDialog.Accepted
         mock_instance.get_data.return_value = {
-            "ssid": "MyNet",
-            "password": "pass",
-            "encryption": "WPA",
+            "email": "test@example.com",
+            "subject": "Test Subject",
+            "body": "Test Body",
         }
 
-        # Switch to Wi-Fi (triggers dialog automatically)
-        index = widget.type_combo.findText("Wi-Fi Network")
+        # Switch to Email (triggers dialog automatically)
+        index = widget.type_combo.findText("E-mail")
         widget.type_combo.setCurrentIndex(index)
 
         # Verify preview generation triggered (save button enabled)

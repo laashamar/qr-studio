@@ -1,7 +1,6 @@
 # tests/unit/test_workers_image.py
 
-"""
-Supplemental unit tests for src/workers.py to close coverage gaps.
+"""Supplemental unit tests for src/workers.py to close coverage gaps.
 Focuses on ImageProcessingWorker and edge cases in CameraDiagnosticWorker.
 """
 
@@ -17,9 +16,7 @@ from src.workers import CameraDiagnosticWorker, ImageProcessingWorker
 
 @patch("src.workers.cv2")
 def test_image_processing_worker_success(mock_cv2, qtbot):
-    """
-    Verify ImageProcessingWorker correctly processes a valid image.
-    """
+    """Verify ImageProcessingWorker correctly processes a valid image."""
     # 1. Setup Mock Image (10x10 RGB)
     fake_img = np.zeros((10, 10, 3), dtype=np.uint8)
     mock_cv2.imread.return_value = fake_img
@@ -47,9 +44,7 @@ def test_image_processing_worker_success(mock_cv2, qtbot):
 
 @patch("src.workers.cv2")
 def test_image_processing_worker_load_failure(mock_cv2, qtbot):
-    """
-    Verify handling of invalid image paths (imread returns None).
-    """
+    """Verify handling of invalid image paths (imread returns None)."""
     mock_cv2.imread.return_value = None
 
     worker = ImageProcessingWorker("invalid_path.png")
@@ -67,8 +62,7 @@ def test_image_processing_worker_load_failure(mock_cv2, qtbot):
 
 @patch("src.workers.CameraStream")
 def test_diagnostic_worker_cv2_error(MockStream, qtbot):
-    """
-    Verify that specific cv2.errors during probing are caught and logged,
+    """Verify that specific cv2.errors during probing are caught and logged,
     not crashing the thread.
     """
     # Simulate a camera that throws a cv2.error on init
@@ -87,9 +81,7 @@ def test_diagnostic_worker_cv2_error(MockStream, qtbot):
 
 @patch("src.workers.CameraStream")
 def test_diagnostic_worker_generic_exception(MockStream, qtbot):
-    """
-    Verify that generic exceptions during probing are caught.
-    """
+    """Verify that generic exceptions during probing are caught."""
     # Simulate a generic Python error
     MockStream.side_effect = RuntimeError("Unexpected driver failure")
 

@@ -24,11 +24,9 @@ jobs:
       - name: Install Poetry
         run: pipx install poetry
 
-      # --- RIGOROUS CHECK START ---
       - name: Validate Lock File Integrity
         # Fails if pyproject.toml and poetry.lock are out of sync
         run: poetry check --lock
-      # --- RIGOROUS CHECK END ---
 
       - name: Install Dependencies
         run: poetry install
@@ -64,109 +62,163 @@ jobs:
         # Scans the poetry environment excluding pip-audit itself
         run: pip-audit --desc
 
+      - name: Check for Restricted Files
+        run: |
+          if [ -d "premium" ] || [ -d ".premium" ] || [ -d ".admin" ]; then
+            echo "Error: Restricted directories detected! Premium/Admin content must not be committed."
+            exit 1
+          fi
+
+
   # --- Stage 3: Testing Strategy ---
   # Note: These jobs expect tests to be organized in folders:
   # tests/unit, tests/integration, tests/e2e
 
   unit-tests:
-    name: Unit Tests
+    name: Unit Tests (${{ matrix.os }})
     needs: quality # Only run if code quality passes
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
     env:
       QT_QPA_PLATFORM: offscreen
       LIBGL_ALWAYS_SOFTWARE: "1"
+      PYTHONPATH: ${{ github.workspace }}
     steps:
       - uses: actions/checkout@v4
       - name: Set up Python 3.12
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install PulseAudio dependencies
+
+      - name: Install System Dependencies (Linux)
+        if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libpulse0
+
       - name: Install Poetry
         run: pipx install poetry
-      - name: Setup PySide6 Dependencies
+
+      - name: Setup PySide6 Dependencies (Linux)
+        if: runner.os == 'Linux'
         uses: ./.github/actions/setup-pyside6-deps
+
       - name: Install Dependencies
         run: poetry install
+
       - name: Verify Phonenumbers Installation
         run: poetry run python -c "import phonenumbers; print(phonenumbers.__version__)"
-      - name: Run Unit Tests
-        # Fails if tests/unit does not exist yet.
-        # See instructions below to organize tests.
-        # Disable coverage for individual test folders to avoid fail-under threshold issues
+
+      - name: Run Unit Tests (Linux)
+        if: runner.os == 'Linux'
         run: xvfb-run -a poetry run pytest tests/unit --no-cov -k "not test_handle_generation_result_scales_large_image"
 
+      - name: Run Unit Tests (Windows)
+        if: runner.os == 'Windows'
+        run: poetry run pytest tests/unit --no-cov -k "not test_handle_generation_result_scales_large_image"
+
   integration-tests:
-    name: Integration Tests
+    name: Integration Tests (${{ matrix.os }})
     needs: quality
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
     env:
       QT_QPA_PLATFORM: offscreen
       LIBGL_ALWAYS_SOFTWARE: "1"
+      PYTHONPATH: ${{ github.workspace }}
     steps:
       - uses: actions/checkout@v4
       - name: Set up Python 3.12
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install PulseAudio dependencies
+
+      - name: Install System Dependencies (Linux)
+        if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libpulse0
+
       - name: Install Poetry
         run: pipx install poetry
-      - name: Setup PySide6 Dependencies
+
+      - name: Setup PySide6 Dependencies (Linux)
+        if: runner.os == 'Linux'
         uses: ./.github/actions/setup-pyside6-deps
+
       - name: Install Dependencies
         run: poetry install
+
       - name: Run Integration Tests
-        # Checks if integration tests directory exists before running tests.
-        # Skips running integration tests if the directory is missing.
-        # Disable coverage for individual test folders to avoid fail-under threshold issues
+        shell: bash
         run: |
           if [ -d "tests/integration" ]; then
-            xvfb-run -a poetry run pytest tests/integration --no-cov
+            if [ "${{ runner.os }}" == "Linux" ]; then
+              xvfb-run -a poetry run pytest tests/integration --no-cov
+            else
+              poetry run pytest tests/integration --no-cov
+            fi
           else
             echo "No integration tests found, skipping."
           fi
 
   e2e-tests:
-    name: End-to-End Tests
+    name: End-to-End Tests (${{ matrix.os }})
     needs: quality
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
     env:
       QT_QPA_PLATFORM: offscreen
       LIBGL_ALWAYS_SOFTWARE: "1"
+      PYTHONPATH: ${{ github.workspace }}
     steps:
       - uses: actions/checkout@v4
       - name: Set up Python 3.12
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install PulseAudio dependencies
+
+      - name: Install System Dependencies (Linux)
+        if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libpulse0
+
       - name: Install Poetry
         run: pipx install poetry
-      - name: Setup PySide6 Dependencies
+
+      - name: Setup PySide6 Dependencies (Linux)
+        if: runner.os == 'Linux'
         uses: ./.github/actions/setup-pyside6-deps
+
       - name: Install Dependencies
         run: poetry install
-      - name: Run End-to-End Tests (Headless)
-        # Disable coverage for individual test folders to avoid fail-under threshold issues
+
+      - name: Run End-to-End Tests
+        shell: bash
         run: |
           if [ -d "tests/e2e" ]; then
-            xvfb-run -a poetry run pytest tests/e2e --no-cov
+             if [ "${{ runner.os }}" == "Linux" ]; then
+              xvfb-run -a poetry run pytest tests/e2e --no-cov
+            else
+              poetry run pytest tests/e2e --no-cov
+            fi
           else
             echo "No E2E tests found, skipping."
           fi
 
-  # --- Coverage Check: Run all tests together with coverage ---
+  # --- Coverage Check: Run all tests together with coverage (Linux only for metric stability) ---
   coverage-tests:
-    name: All Tests with Coverage
+    name: Coverage Report (Linux)
     needs: [unit-tests, integration-tests, e2e-tests]
     runs-on: ubuntu-latest
     env:
       QT_QPA_PLATFORM: offscreen
       LIBGL_ALWAYS_SOFTWARE: "1"
+      PYTHONPATH: ${{ github.workspace }}
     steps:
       - uses: actions/checkout@v4
       - name: Set up Python 3.12
@@ -182,7 +234,6 @@ jobs:
       - name: Install Dependencies
         run: poetry install
       - name: Run All Tests with Coverage
-        # Run all tests together so coverage threshold is met
         run: xvfb-run -a poetry run pytest -k "not test_handle_generation_result_scales_large_image"
 
   # --- Stage 4: Scheduled Maintenance ---
@@ -193,28 +244,22 @@ jobs:
     env:
       QT_QPA_PLATFORM: offscreen
       LIBGL_ALWAYS_SOFTWARE: "1"
+      PYTHONPATH: ${{ github.workspace }}
     steps:
       - uses: actions/checkout@v4
       - name: Set up Python 3.12
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-
       - name: Install PulseAudio dependencies
         run: sudo apt-get update && sudo apt-get install -y libpulse0
-
       - name: Install Poetry
         run: pipx install poetry
-
       - name: Setup PySide6 Dependencies
         uses: ./.github/actions/setup-pyside6-deps
-
       - name: Install Dependencies
         run: poetry install
-
       - name: Update Dependencies
         run: poetry update
-
       - name: Run All Tests with Updated Libs
-        # Uses xvfb to handle GUI tests during update check
         run: xvfb-run -a poetry run pytest -k "not test_handle_generation_result_scales_large_image"

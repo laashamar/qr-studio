@@ -6,8 +6,7 @@ from PySide6.QtCore import QCoreApplication
 
 
 def manage_widget_lifecycle(qtbot, widget):
-    """
-    Register widget with qtbot, then schedule proper teardown:
+    """Register widget with qtbot, then schedule proper teardown:
     - deleteLater
     - process events
     Returns a weakref for later collection checks.

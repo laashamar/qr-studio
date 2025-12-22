@@ -1,8 +1,6 @@
 # src/logging_service.py
-
 """
-Centralized logging service for QR Studio.
-Provides a thread-safe singleton logger with console and file output.
+Centralized logging configuration and service for the application.
 """
 
 import logging
@@ -16,8 +14,7 @@ from src import config
 
 
 class MaxLevelFilter(logging.Filter):
-    """
-    Filter that only allows log records with a level STRICTLY
+    """Filter that only allows log records with a level STRICTLY
     LOWER than the specified maximum level (e.g., INFO when max_level is WARNING).
     """
 
@@ -26,13 +23,13 @@ class MaxLevelFilter(logging.Filter):
         self.max_level = max_level
 
     def filter(self, record):
+        """Allow only records with level < max_level."""
         # Returnerer True for nivåer som er lavere enn det spesifiserte maksimumsnivået
         return record.levelno < self.max_level
 
 
 class QRLogger:
-    """
-    Singleton logger class that handles thread-safe logging to both
+    """Singleton logger class that handles thread-safe logging to both
     console (stdout/stderr) and a rotating file in the user data directory.
     """
 
@@ -40,6 +37,7 @@ class QRLogger:
     _lock = threading.Lock()
 
     def __new__(cls):
+        """Create or return the singleton instance."""
         if cls._instance is None:
             with cls._lock:
                 if cls._instance is None:
@@ -126,8 +124,7 @@ class QRLogger:
         self.logger.info(header)
 
     def log_hardware_snapshot(self, cameras: list):
-        """
-        Logs the initial probe of available camera indices/backends.
+        """Logs the initial probe of available camera indices/backends.
 
         Args:
             cameras: List of tuples or dicts containing camera info.
@@ -157,16 +154,21 @@ class QRLogger:
 
     # Proxy standard logging methods for convenience
     def debug(self, msg, *args, **kwargs):
+        """Log a message with severity 'DEBUG'."""
         self.logger.debug(msg, *args, **kwargs)
 
     def info(self, msg, *args, **kwargs):
+        """Log a message with severity 'INFO'."""
         self.logger.info(msg, *args, **kwargs)
 
     def warning(self, msg, *args, **kwargs):
+        """Log a message with severity 'WARNING'."""
         self.logger.warning(msg, *args, **kwargs)
 
     def error(self, msg, *args, **kwargs):
+        """Log a message with severity 'ERROR'."""
         self.logger.error(msg, *args, **kwargs)
 
     def critical(self, msg, *args, **kwargs):
+        """Log a message with severity 'CRITICAL'."""
         self.logger.critical(msg, *args, **kwargs)

@@ -1,6 +1,5 @@
 # tests/unit/test_stream.py
-"""
-Unit tests for the CameraStream backend (replacing test_camera_backend.py).
+"""Unit tests for the CameraStream backend (replacing test_camera_backend.py).
 Mocks cv2.VideoCapture and the new helper modules (reconnector, watchdog, fps_monitor)
 to isolate the stream orchestration logic in CameraStream.update().
 """
@@ -74,9 +73,7 @@ def test_camera_stream_start_stop(mock_capture, mock_helpers):
 
 
 def test_camera_stream_successful_frame_handling(mock_capture, mock_helpers):
-    """
-    Test the successful frame grab flow, ensuring helpers are called correctly.
-    """
+    """Test the successful frame grab flow, ensuring helpers are called correctly."""
     reconnector, watchdog, fps_monitor = mock_helpers
 
     stream = CameraStream(src=0)
@@ -108,9 +105,7 @@ def test_camera_stream_successful_frame_handling(mock_capture, mock_helpers):
 
 
 def test_camera_stream_reconnection_trigger(mock_capture, mock_helpers):
-    """
-    Test that a closed stream triggers the reconnection attempt loop.
-    """
+    """Test that a closed stream triggers the reconnection attempt loop."""
     reconnector, _, _ = mock_helpers
 
     stream = CameraStream(src=0)
@@ -134,9 +129,7 @@ def test_camera_stream_reconnection_trigger(mock_capture, mock_helpers):
 
 
 def test_camera_stream_empty_frame_limit_exceeded(mock_capture, mock_helpers):
-    """
-    Test that exceeding the empty frame limit triggers stream release/reset.
-    """
+    """Test that exceeding the empty frame limit triggers stream release/reset."""
     reconnector, watchdog, fps_monitor = mock_helpers
 
     stream = CameraStream(src=0)

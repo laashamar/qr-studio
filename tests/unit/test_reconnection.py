@@ -1,6 +1,5 @@
 # tests/unit/test_reconnection.py
-"""
-Unit tests for the Reconnector module in the camera infrastructure.
+"""Unit tests for the Reconnector module in the camera infrastructure.
 Mocks time and logger to test reconnection logic deterministically.
 """
 

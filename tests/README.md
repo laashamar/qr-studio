@@ -201,12 +201,29 @@ with patch("src.content_builder.helpers.make_make_email_data", side_effect=Attri
 - Content builder unit tests: `tests/unit/test_content_builder.py` (lines 1-58)
 - Generator tests with updated patches: `tests/unit/test_generator.py` (line 96), `tests/unit/test_generator_extra.py` (lines 39, 53)
 - Builder registry and implementations: `src/content_builder.py`
-
-This pattern ensures that:
-
 1. UI tests verify delegation to the registry without coupling to helper implementation
 2. Builder unit tests verify helper usage and fallback behavior in isolation
 3. Patch paths remain correct after architectural refactoring
+
+## 📊 Test Coverage
+
+Current coverage: **95.09%** (exceeds 95% threshold)
+
+| Module | Coverage | Notes |
+|--------|----------|-------|
+| `core.py`, `config.py`, `styles.py`, `vision.py` | 100% | \- |
+| `camera/` (detector, worker, diagnostics, etc.) | 100% | \- |
+| `content_builder.py` | 100% | \- |
+| `reporting.py` | 99% | \- |
+| `dialogs.py`, `validators.py`, `logging_service.py` | 98% | \- |
+| `generator.py` | 92% | \- |
+| `reader_tab.py` | 92% | \- |
+| `stream.py`, `workers.py`, `feature_manager.py` | 92% | \- |
+with patch.object(ReaderTab, "start_camera_detection"):
+    widget = ReaderTab()
+    qtbot.addWidget(widget)
+    # ... test logic
+```
 
 ### Reader Tab and Camera Module Testing (Phase 3)
 
@@ -263,6 +280,19 @@ Without this patch, the `CameraDetectorWorker` thread will spawn and interact wi
 
 - `tests/integration/test_tab_integration.py` and `tests/integration/test_main_window.py` now import from `src.reader_tab`
 - Integration tests verify full widget initialization without spawning real threads
+
+### Fault Injection & Gap Filling (Phase 4)
+
+To achieve >95% coverage, we simulate system-level failures that are hard to reproduce manually:
+
+1. **Fault Injection** (`tests/unit/test_fault_injection.py`):
+   - Patches `shutil.move` / `os.mkdir` to simulate `OSError` (Disk full, permissions).
+   - Patches `cv2.VideoCapture.read` to simulate driver crashes.
+   - Verifies application stability under stress.
+
+2. **Gap Filling** (`tests/unit/test_coverage_gap_fill.py`):
+   - Targets specific edge cases (e.g., untestable branches in dialogs).
+   - Verifies internal helper functions in `src/reporting.py`.
 
 **Cross-References:**
 

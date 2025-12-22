@@ -1,7 +1,6 @@
 # tests/integration/test_main_window.py
 
-"""
-Integration tests for the Main Window.
+"""Integration tests for the Main Window.
 Verifies structure, instantiation, and tab loading.
 """
 
@@ -12,9 +11,7 @@ from src.window import QRStudioWindow
 
 
 def test_main_window_structure(qtbot):
-    """
-    Verify the main window instantiates with the correct title and tabs.
-    """
+    """Verify the main window instantiates with the correct title and tabs."""
     window = QRStudioWindow()
     qtbot.addWidget(window)
 
@@ -32,9 +29,7 @@ def test_main_window_structure(qtbot):
 
 
 def test_main_window_resize(qtbot):
-    """
-    Verify window resizing logic (basic crash test for layout constraints).
-    """
+    """Verify window resizing logic (basic crash test for layout constraints)."""
     window = QRStudioWindow()
     qtbot.addWidget(window)
     window.show()

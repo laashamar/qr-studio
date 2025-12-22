@@ -1,7 +1,6 @@
 # tests/unit/test_vision.py
 
-"""
-Unit tests for the vision utility module.
+"""Unit tests for the vision utility module.
 Uses mocking to avoid dependencies on physical cameras or complex image generation.
 """
 

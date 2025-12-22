@@ -1,7 +1,6 @@
 # src/generator.py
 
-"""
-UI Module for the QR Generator tab.
+"""UI Module for the QR Generator tab.
 Responsible only for UI layout and user interaction.
 Delegates logic to background workers and retrieves constants from config.
 """
@@ -33,8 +32,7 @@ from src.workers import QRGeneratorWorker, QRSaverWorker
 
 
 class GeneratorTab(QWidget):
-    """
-    A self-contained widget for configuring, previewing, and saving QR codes.
+    """A self-contained widget for configuring, previewing, and saving QR codes.
     Strictly handles UI concerns; logic is offloaded to workers.
     """
 
@@ -43,7 +41,9 @@ class GeneratorTab(QWidget):
         self.current_qr: Optional[segno.QRCode] = None
         self.threadpool = QThreadPool()
         self.raw_data: Optional[Dict[str, Any]] = None
+        self._last_valid_type_index = 0  # Track last valid selection
         self.init_ui()
+        self._connect_feature_manager()
 
     def init_ui(self):
         """Setup the user interface layout using config constants."""
@@ -76,11 +76,91 @@ class GeneratorTab(QWidget):
         main_layout.addWidget(preview_panel, stretch=2)
 
         # Initialize state
+        self._refresh_ui_locks()
         self.on_type_changed()
 
+    def _connect_feature_manager(self):
+        """Connect to FeatureManager signals for premium activation."""
+        from src.services.feature_manager import get_feature_manager
+
+        feature_manager = get_feature_manager()
+        feature_manager.premium_activated.connect(self._on_premium_activated)
+
+    @Slot()
+    def _on_premium_activated(self):
+        """Handle premium features activation - refresh UI to remove locks."""
+        self._refresh_ui_locks()
+
+    def _refresh_ui_locks(self):
+        """Refresh combo box items to show/hide lock icons based on premium status."""
+        # Store current selection
+        current_text = self.type_combo.currentText()
+
+        # Clear and rebuild combo box items
+        self.type_combo.blockSignals(True)
+        self.type_combo.clear()
+
+        for display_name, type_info in config.QR_TYPES.items():
+            is_premium = type_info.get("premium", False)
+            if is_premium and not config.IS_PRO_VERSION:
+                # Add lock icon to premium items in free version
+                self.type_combo.addItem(f"🔒 {display_name}")
+            else:
+                self.type_combo.addItem(display_name)
+
+        # Restore selection or default to first item
+        index = self.type_combo.findText(current_text)
+        if index >= 0:
+            self.type_combo.setCurrentIndex(index)
+        else:
+            self.type_combo.setCurrentIndex(0)
+
+        self.type_combo.blockSignals(False)
+
+        # Also refresh error level combo
+        current_error = self.error_combo.currentText()
+        self.error_combo.blockSignals(True)
+        self.error_combo.clear()
+
+        for display_name, level_info in config.QR_ERROR_LEVELS.items():
+            is_premium = level_info.get("premium", False)
+            if is_premium and not config.IS_PRO_VERSION:
+                self.error_combo.addItem(f"🔒 {display_name}")
+            else:
+                self.error_combo.addItem(display_name)
+
+        # Restore selection or default
+        index = self.error_combo.findText(current_error)
+        if index >= 0:
+            self.error_combo.setCurrentIndex(index)
+        else:
+            self.error_combo.setCurrentIndex(config.DEFAULT_ERROR_LEVEL_INDEX)
+
+        self.error_combo.blockSignals(False)
+
+        # Refresh format combo
+        current_format = self.format_combo.currentText()
+        self.format_combo.blockSignals(True)
+        self.format_combo.clear()
+
+        for display_name, format_info in config.OUTPUT_FORMATS.items():
+            is_premium = format_info.get("premium", False)
+            if is_premium and not config.IS_PRO_VERSION:
+                self.format_combo.addItem(f"🔒 {display_name}")
+            else:
+                self.format_combo.addItem(display_name)
+
+        # Restore selection or default to first
+        index = self.format_combo.findText(current_format)
+        if index >= 0:
+            self.format_combo.setCurrentIndex(index)
+        else:
+            self.format_combo.setCurrentIndex(0)
+
+        self.format_combo.blockSignals(False)
+
     def _create_input_area(self) -> QGroupBox:
-        """
-        Create the input area with QR type selector and dynamic content stack.
+        """Create the input area with QR type selector and dynamic content stack.
 
         Returns:
             QGroupBox containing type selector and input widgets.
@@ -91,7 +171,7 @@ class GeneratorTab(QWidget):
         # Type Selector
         self.type_combo = QComboBox()
         self.type_combo.addItems(list(config.QR_TYPES.keys()))
-        self.type_combo.currentIndexChanged.connect(self.on_type_changed)
+        self.type_combo.currentIndexChanged.connect(self._on_type_selection_changed)
         input_form.addRow("Type:", self.type_combo)
 
         # Dynamic Content Area
@@ -119,8 +199,7 @@ class GeneratorTab(QWidget):
         return input_group
 
     def _create_settings_panel(self) -> QGroupBox:
-        """
-        Create the settings panel with error correction, scale, and border controls.
+        """Create the settings panel with error correction, scale, and border controls.
 
         Returns:
             QGroupBox containing all QR generation settings widgets.
@@ -132,7 +211,8 @@ class GeneratorTab(QWidget):
         self.error_combo = QComboBox()
         self.error_combo.addItems(list(config.QR_ERROR_LEVELS.keys()))
         self.error_combo.setCurrentIndex(config.DEFAULT_ERROR_LEVEL_INDEX)
-        self.error_combo.currentIndexChanged.connect(self.schedule_preview_refresh)
+        self._last_valid_error_index = config.DEFAULT_ERROR_LEVEL_INDEX
+        self.error_combo.currentIndexChanged.connect(self._on_error_level_changed)
 
         # Help Button
         self.help_button = QPushButton("?")
@@ -167,6 +247,8 @@ class GeneratorTab(QWidget):
         self.format_combo = QComboBox()
         self.format_combo.addItems(["PNG", "SVG"])
         self.format_combo.setCurrentIndex(0)  # Default to PNG
+        self._last_valid_format_index = 0
+        self.format_combo.currentIndexChanged.connect(self._on_format_changed)
 
         # Format Help Button
         self.help_formats_button = QPushButton("?")
@@ -186,8 +268,7 @@ class GeneratorTab(QWidget):
         return settings_group
 
     def _create_preview_area(self) -> QGroupBox:
-        """
-        Create the preview area with QR code display label.
+        """Create the preview area with QR code display label.
 
         Returns:
             QGroupBox containing the preview label.
@@ -220,9 +301,107 @@ class GeneratorTab(QWidget):
         return super().eventFilter(source, event)
 
     @Slot()
+    def _on_type_selection_changed(self, index: int):
+        """Intercept type selection to check for locked premium features."""
+        item_text = self.type_combo.itemText(index)
+
+        # Check if this is a locked item (starts with lock emoji)
+        if item_text.startswith("🔒"):
+            # Block the change and revert to last valid selection
+            self.type_combo.blockSignals(True)
+            self.type_combo.setCurrentIndex(self._last_valid_type_index)
+            self.type_combo.blockSignals(False)
+
+            # Show activation dialog
+            self._show_activation_dialog()
+            return
+
+        # Valid selection - update tracking and proceed
+        self._last_valid_type_index = index
+        self.on_type_changed()
+
+    def _on_error_level_changed(self, index: int):
+        """Intercept error level selection to check for locked premium features."""
+        item_text = self.error_combo.itemText(index)
+
+        # Check if this is a locked item (starts with lock emoji)
+        if item_text.startswith("🔒"):
+            # Block the change and revert to last valid selection
+            self.error_combo.blockSignals(True)
+            self.error_combo.setCurrentIndex(self._last_valid_error_index)
+            self.error_combo.blockSignals(False)
+
+            # Show activation dialog
+            self._show_activation_dialog()
+            return
+
+        # Valid selection - update tracking and proceed
+        self._last_valid_error_index = index
+        self.schedule_preview_refresh()
+
+    def _on_format_changed(self, index: int):
+        """Intercept format selection to check for locked premium features."""
+        item_text = self.format_combo.itemText(index)
+
+        # Check if this is a locked item (starts with lock emoji)
+        if item_text.startswith("🔒"):
+            # Block the change and revert to last valid selection
+            self.format_combo.blockSignals(True)
+            self.format_combo.setCurrentIndex(self._last_valid_format_index)
+            self.format_combo.blockSignals(False)
+
+            # Show activation dialog
+            self._show_activation_dialog()
+            return
+
+        # Valid selection - update tracking
+        self._last_valid_format_index = index
+
+    def _show_activation_dialog(self):
+        """Show the license activation dialog."""
+        from src.services.feature_manager import get_feature_manager
+        from src.services.license_storage import set_license_key
+
+        dialog = dialogs.LicenseActivationDialog(parent=self)
+
+        if dialog.exec():
+            license_key = dialog.get_license_key()
+
+            # Save license to disk
+            if set_license_key(license_key):
+                # Activate premium features
+                feature_manager = get_feature_manager()
+                if feature_manager.activate_premium():
+                    QMessageBox.information(
+                        self,
+                        "Premium Activated",
+                        "Premium features have been activated successfully!\n"
+                        "You now have access to all premium features.",
+                    )
+                else:
+                    QMessageBox.warning(
+                        self,
+                        "Activation Failed",
+                        "Failed to activate premium features. Please contact support.",
+                    )
+            else:
+                QMessageBox.warning(
+                    self, "Save Failed", "Failed to save license key. Please try again."
+                )
+
     def on_type_changed(self):
         """Handle QR type change."""
-        qr_type_key = config.QR_TYPES[self.type_combo.currentText()]
+        # Remove lock emoji if present
+        item_text = self.type_combo.currentText()
+        if not item_text:
+            return  # No item selected
+
+        clean_text = item_text.replace("🔒 ", "")
+        type_info = config.QR_TYPES.get(clean_text)
+        if not type_info:
+            return  # Invalid type
+
+        qr_type_key = type_info["id"]
 
         # Reset state
         self.current_qr = None
@@ -251,7 +430,16 @@ class GeneratorTab(QWidget):
     @Slot()
     def open_input_dialog(self):
         """Open the appropriate input dialog for the selected QR type."""
-        qr_type_key = config.QR_TYPES[self.type_combo.currentText()]
+        item_text = self.type_combo.currentText()
+        if not item_text:
+            return
+
+        clean_text = item_text.replace("🔒 ", "")
+        type_info = config.QR_TYPES.get(clean_text)
+        if not type_info:
+            return
+
+        qr_type_key = type_info["id"]
         dialog_class = dialogs.get_dialog_class(qr_type_key)
 
         if not dialog_class:
@@ -282,7 +470,16 @@ class GeneratorTab(QWidget):
     @Slot()
     def schedule_preview_refresh(self):
         """Prepares parameters and starts the async worker to generate the QR code."""
-        qr_type_key = config.QR_TYPES[self.type_combo.currentText()]
+        item_text = self.type_combo.currentText()
+        if not item_text:
+            return
+
+        clean_text = item_text.replace("🔒 ", "")
+        type_info = config.QR_TYPES.get(clean_text)
+        if not type_info:
+            return
+
+        qr_type_key = type_info["id"]
         content = None
 
         # Determine content based on type
@@ -303,8 +500,13 @@ class GeneratorTab(QWidget):
             return
 
         # Retrieve settings from UI
-        selected_label = self.error_combo.currentText()
-        error_level = config.QR_ERROR_LEVELS.get(selected_label, "M")
+        selected_label = self.error_combo.currentText().replace("🔒 ", "")
+        error_level_info = config.QR_ERROR_LEVELS.get(selected_label, {"value": "M"})
+        error_level = (
+            error_level_info["value"]
+            if isinstance(error_level_info, dict)
+            else error_level_info
+        )
         scale = self.scale_spin.value()
         border = self.border_spin.value()
 
@@ -316,8 +518,7 @@ class GeneratorTab(QWidget):
 
     @Slot(object)
     def handle_generation_result(self, result):
-        """
-        Handles the successful generation of a QR code.
+        """Handles the successful generation of a QR code.
         Updates the UI with the rendered image and stores the segno object.
         """
         png_data, qr_object = result

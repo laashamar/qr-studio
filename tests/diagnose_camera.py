@@ -1,7 +1,6 @@
 # tests/diagnose_camera.py
 
-"""
-Camera Diagnostic Tool for QR Studio.
+"""Camera Diagnostic Tool for QR Studio.
 This script runs independently of the main application to test hardware,
 drivers, and image processing logic.
 
@@ -80,8 +79,7 @@ def parse_arguments() -> argparse.Namespace:
 
 
 def main():
-    """
-    Main orchestration loop.
+    """Main orchestration loop.
     Manages discovery (main thread) and analysis (using worker threads).
     """
     args = parse_arguments()

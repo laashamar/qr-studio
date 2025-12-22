@@ -1,7 +1,6 @@
 # src/styles.py
 
-"""
-Centralized style definitions for the QR Studio application.
+"""Centralized style definitions for the QR Studio application.
 Contains CSS strings, color palettes, and other visual constants.
 Updated to use semantic theme dictionary.
 """
@@ -9,6 +8,7 @@ Updated to use semantic theme dictionary.
 # --- Vision Settings ---
 VISION_BBOX_COLOR = (0, 255, 0)  # Green
 VISION_BBOX_THICKNESS = 3
+CAMERA_FEED_MIN_SIZE = (400, 300)
 
 # --- Colors ---
 QR_COLOR_DARK = "black"

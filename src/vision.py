@@ -1,7 +1,6 @@
 # src/vision.py
 
-"""
-Computer vision utilities for QR code detection and visualization.
+"""Computer vision utilities for QR code detection and visualization.
 Encapsulates OpenCV operations to ensure separation of concerns.
 """
 
@@ -14,8 +13,7 @@ from src import styles
 
 
 def detect_qr(frame: np.ndarray) -> Tuple[Optional[str], Optional[np.ndarray]]:
-    """
-    Detects and decodes a QR code from a given image frame.
+    """Detects and decodes a QR code from a given image frame.
 
     Args:
         frame: A numpy array representing the image (BGR).
@@ -39,8 +37,7 @@ def detect_qr(frame: np.ndarray) -> Tuple[Optional[str], Optional[np.ndarray]]:
 
 
 def draw_bounding_box(frame: np.ndarray, bbox: Optional[np.ndarray]) -> np.ndarray:
-    """
-    Draws a bounding box around a detected QR code.
+    """Draws a bounding box around a detected QR code.
     Returns a new image copy to avoid side effects on the input frame.
 
     Args:

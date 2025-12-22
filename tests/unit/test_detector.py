@@ -1,7 +1,6 @@
 # tests/unit/test_detector.py
 
-"""
-Unit tests for CameraDetectorWorker.
+"""Unit tests for CameraDetectorWorker.
 Tests camera device discovery using Qt Multimedia API.
 """
 
@@ -13,9 +12,7 @@ from src.camera.detector import CameraDetectorWorker
 # Anchor: media-devices-discovery
 @patch("src.camera.detector.QMediaDevices")
 def test_camera_detector_worker(MockMediaDevices, qtbot):
-    """
-    Test that CameraDetectorWorker uses QMediaDevices to find cameras.
-    """
+    """Test that CameraDetectorWorker uses QMediaDevices to find cameras."""
     # Setup Mocks
     mock_dev1 = MagicMock()
     mock_dev1.description.return_value = "Integrated Webcam"
@@ -53,9 +50,7 @@ def test_camera_detector_worker(MockMediaDevices, qtbot):
 # Anchor: detector-empty-result
 @patch("src.camera.detector.QMediaDevices")
 def test_camera_detector_no_cameras(MockMediaDevices, qtbot):
-    """
-    Test that CameraDetectorWorker handles zero cameras gracefully.
-    """
+    """Test that CameraDetectorWorker handles zero cameras gracefully."""
     # No cameras found
     MockMediaDevices.videoInputs.return_value = []
 
@@ -71,9 +66,7 @@ def test_camera_detector_no_cameras(MockMediaDevices, qtbot):
 # Anchor: detector-error-handling
 @patch("src.camera.detector.QMediaDevices")
 def test_camera_detector_exception_handling(MockMediaDevices, qtbot):
-    """
-    Test that CameraDetectorWorker handles exceptions during enumeration.
-    """
+    """Test that CameraDetectorWorker handles exceptions during enumeration."""
     # Simulate exception during device query
     MockMediaDevices.videoInputs.side_effect = RuntimeError("Device API failed")
 
