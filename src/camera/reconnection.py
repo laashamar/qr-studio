@@ -23,7 +23,10 @@ class Reconnector:
         self.logger = logger
         self.src_id = camera_src_id
         self.max_attempts = config.MAX_RECONNECT_ATTEMPTS
-        self.delay_s = config.RECONNECT_DELAY_MS / 1000.0
+        self.src_id = camera_src_id
+        self.max_attempts = config.MAX_RECONNECT_ATTEMPTS
+        self.delay_s = config.RECONNECT_DELAY_S
+        self.reconnect_attempts = 0
         self.reconnect_attempts = 0
 
     def attempt_reconnect(self, init_stream_callback: Callable[[], bool]) -> bool:

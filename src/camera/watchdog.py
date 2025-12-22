@@ -19,7 +19,9 @@ class Watchdog:
             logger: The shared application logger instance.
         """
         self.logger = logger
-        self.timeout_s = config.WATCHDOG_TIMEOUT_MS / 1000.0
+        self.logger = logger
+        self.timeout_s = config.WATCHDOG_TIMEOUT_S
+        self.last_frame_time = time.time()
         self.last_frame_time = time.time()
 
     def reset_timer(self) -> None:
@@ -42,4 +44,6 @@ class Watchdog:
             )
             # Prevent excessive warning logs until another full timeout occurs
             # We set the timer forward just enough to reset the trigger condition.
-            self.last_frame_time = current_time - self.timeout_s + 0.1
+            self.last_frame_time = (
+                current_time - self.timeout_s + config.WATCHDOG_GRACE_PERIOD_S
+            )

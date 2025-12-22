@@ -63,6 +63,10 @@ class CameraWorker(SafeRunnable):
             width=config.CAMERA_DEFAULT_WIDTH,
             height=config.CAMERA_DEFAULT_HEIGHT,
         )
+
+        if not stream.is_opened():
+            raise RuntimeError(config.ERR_MSG_CAMERA_OPEN_FAILED)
+
         stream.start()
 
         try:
