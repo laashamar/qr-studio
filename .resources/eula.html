@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>End User License Agreement - QR Studio</title>
+  <style>
+    /* Inherited Palette from QR_Studio_explained.html */
+    :root {
+      --s1-1: #01000d; --s1-2: #0c0332; --s1-4: #1a134c;
+      --s1-5: #294ebb; --s1-6: #7a70a0; --s1-8: #faf9fb;
+      --s2-4: #494364; --s2-6: #b5b1c5; --s2-7: #dfdce8;
+      --font-main: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      font-family: var(--font-main);
+      background-color: var(--s1-1);
+      background-image: radial-gradient(circle at 50% 0%, var(--s1-4), var(--s1-1) 80%);
+      background-attachment: fixed;
+      color: var(--s2-7);
+      margin: 0;
+      padding: 2rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      line-height: 1.6;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 3rem;
+      max-width: 800px;
+    }
+
+    header h1 {
+      font-size: 2.5rem;
+      background: linear-gradient(90deg, var(--s1-8), var(--s1-6));
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 0.5rem;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 900px;
+      display: grid;
+      gap: 2rem;
+    }
+
+    .card {
+      background: linear-gradient(180deg, rgba(12, 3, 50, 0.6), rgba(1, 0, 13, 0.8));
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 16px;
+      padding: 2rem;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+    }
+
+    .card h2 {
+      color: var(--s1-5);
+      border-bottom: 1px solid var(--s2-4);
+      padding-bottom: 0.5rem;
+      margin-top: 0;
+    }
+
+    .card h3 {
+      color: var(--s1-8);
+      margin-top: 1.5rem;
+      font-size: 1.1rem;
+    }
+
+    p, li {
+      color: var(--s2-6);
+      font-size: 0.95rem;
+    }
+
+    ul {
+      list-style: none;
+      padding-left: 0;
+    }
+
+    li {
+      margin-bottom: 0.5rem;
+      padding-left: 1.5rem;
+      position: relative;
+    }
+
+    li::before {
+      content: "•";
+      color: var(--s1-5);
+      position: absolute;
+      left: 0;
+      font-weight: bold;
+    }
+
+    .highlight-box {
+      background: rgba(41, 78, 187, 0.1);
+      border-left: 4px solid var(--s1-5);
+      padding: 1rem;
+      margin: 1rem 0;
+      border-radius: 0 8px 8px 0;
+    }
+
+    footer {
+      margin-top: 4rem;
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--s2-4);
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>End User License Agreement</h1>
+    <p>Please read this agreement carefully before using QR Studio.</p>
+  </header>
+
+  <div class="container">
+
+    <div class="card">
+      <h2>1. Preamble</h2>
+      <p>This End User License Agreement ("EULA") is a legal agreement between you (either an individual or a single entity) and Loke Aashamar ("The Author") for the software product <strong>QR Studio</strong>.</p>
+      <p>By installing, copying, or otherwise using the Software, you agree to be bound by the terms of this EULA.</p>
+    </div>
+
+    <div class="card">
+      <h2>2. Hybrid Licensing Model</h2>
+      <p>QR Studio operates under a hybrid licensing model combining Open Source freedom with Commercial features.</p>
+
+      <h3>A. Freemium Features (MIT License)</h3>
+      <p>The core functionality of QR Studio is licensed under the MIT License.</p>
+      <div class="highlight-box">
+        <p>Permission is hereby granted, free of charge, to any person obtaining a copy of this software... to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software.</p>
+      </div>
+
+      <h3>B. Premium Features (Commercial)</h3>
+      <p>Specific advanced features labeled as "Premium" within the application are proprietary.</p>
+      <ul>
+        <li><strong>Trial Period:</strong> You are granted a 7-day free trial to evaluate Premium features.</li>
+        <li><strong>Payment:</strong> After the 7-day trial, continued access to Premium features requires a valid license key.</li>
+        <li><strong>Restrictions:</strong> You may not reverse engineer, decompile, or disassemble the Premium licensing mechanism.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2>3. Disclaimer of Warranty</h2>
+      <p>THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.</p>
+      <p>In no event shall the authors or copyright holders be liable for any claim, damages, or other liability, whether in an action of contract, tort, or otherwise, arising from, out of, or in connection with the software.</p>
+    </div>
+
+    <div class="card">
+      <h2>4. Contact Information</h2>
+      <p>For support, license inquiries, or feedback, please contact:</p>
+      <ul>
+        <li><strong>Author:</strong> Loke Aashamar</li>
+        <li><strong>Email:</strong> <a href="mailto:laashamar+QR.Studio@gmail.com" style="color: var(--s1-5); text-decoration: none;">laashamar+QR.Studio@gmail.com</a></li>
+      </ul>
+    </div>
+
+  </div>
+
+  <footer>
+    <p>&copy; 2025 Loke Aashamar. All Rights Reserved.</p>
+  </footer>
+
+</body>
+</html>

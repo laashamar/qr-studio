@@ -18,6 +18,11 @@ class TestGeneratorHelp(unittest.TestCase):
     def setUp(self):
         self.widget = GeneratorTab()
 
+    def tearDown(self):
+        # Cleanup threadpool to prevent hanging
+        self.widget.threadpool.waitForDone(1000)
+        self.widget.threadpool.clear()
+
     # Anchor: generator-help-button-exists
     def test_help_button_exists(self):
         """Verify the help button is created and added to the layout."""
