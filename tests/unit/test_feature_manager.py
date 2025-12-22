@@ -4,8 +4,20 @@
 import sys
 from unittest.mock import Mock, patch
 
+import pytest
+
 from src import config
 from src.services.feature_manager import FeatureManager, get_feature_manager
+
+
+@pytest.fixture(autouse=True)
+def reset_feature_manager_singleton():
+    """Reset the FeatureManager singleton before and after each test."""
+    # Setup
+    FeatureManager._instance = None
+    yield
+    # Teardown
+    FeatureManager._instance = None
 
 
 def test_feature_manager_singleton():

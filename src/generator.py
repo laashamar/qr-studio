@@ -86,6 +86,7 @@ class GeneratorTab(QWidget):
         feature_manager = get_feature_manager()
         feature_manager.premium_activated.connect(self._on_premium_activated)
 
+    @Slot()
     def _on_premium_activated(self):
         """Handle premium features activation - refresh UI to remove locks."""
         self._refresh_ui_locks()
