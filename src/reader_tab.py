@@ -232,6 +232,7 @@ class ReaderTab(QWidget):
         selected_index = self.camera_combo.currentData()
         if selected_index is None:
             # Fallback if combo is empty/invalid state
+            self._is_operation_pending = False
             self.pending_start = True
             self.start_camera_detection()
             return
