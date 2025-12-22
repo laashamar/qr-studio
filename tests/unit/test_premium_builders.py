@@ -6,15 +6,27 @@ Tests WiFi and vCard content builders.
 from unittest.mock import patch
 
 # Import the module under test
-try:
-    from .premium import premium_builders
-except ImportError:
-    import sys
-    from pathlib import Path
+import pytest
 
-    premium_path = Path(__file__).parent.parent.parent / ".premium"
-    sys.path.insert(0, str(premium_path))
-    import premium_builders
+# Import the module under test
+# We need to import it conditionally since it's in .premium
+try:
+    try:
+        from .premium import premium_builders
+    except ImportError:
+        import sys
+        from pathlib import Path
+
+        premium_path = Path(__file__).parent.parent.parent / ".premium"
+        if not premium_path.exists():
+            raise ImportError("Premium path not found")
+        sys.path.insert(0, str(premium_path))
+        import premium_builders
+except ImportError:
+    pytest.skip(
+        "Premium package not found (local only), skipping tests.",
+        allow_module_level=True,
+    )
 
 
 class TestWiFiContentBuilder:
