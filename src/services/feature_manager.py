@@ -49,7 +49,7 @@ class FeatureManager(QObject):
         return self._premium_active
 
     def activate_premium(self) -> bool:
-        """Activate premium features by importing and initializing the .premium package.
+        """Activate premium features by importing and initializing the premium package.
 
         Returns:
             True if activation was successful, False otherwise

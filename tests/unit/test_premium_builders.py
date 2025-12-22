@@ -1,5 +1,5 @@
 # tests/unit/test_premium_builders.py
-"""Unit tests for .premium/premium_builders.py
+"""Unit tests for premium/premium_builders.py
 Tests WiFi and vCard content builders.
 """
 
@@ -9,7 +9,7 @@ from unittest.mock import patch
 # Import the module under test
 import pytest
 
-# Standard absolute import now possible after renaming .premium -> premium
+# Standard absolute import now possible after renaming premium -> premium
 # and ensuring project root is in PYTHONPATH or creating tests/__init__.py
 try:
     from premium import premium_builders

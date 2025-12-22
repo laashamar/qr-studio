@@ -1,4 +1,4 @@
-# .premium/premium_builders.py
+# premium/premium_builders.py
 """
 Premium content builders for WiFi and vCard.
 These builders are registered dynamically when premium features are activated.

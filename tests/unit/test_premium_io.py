@@ -1,12 +1,12 @@
 # tests/unit/test_premium_io.py
-"""Unit tests for .premium/premium_io.py
+"""Unit tests for premium/premium_io.py
 Tests SVG export and format handler functionality.
 """
 
 from unittest.mock import Mock
 
 # Import the module under test
-# We need to import it conditionally since it's in .premium
+# We need to import it conditionally since it's in premium
 import pytest
 import segno
 

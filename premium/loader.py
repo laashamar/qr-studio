@@ -1,4 +1,4 @@
-# .premium/loader.py
+# premium/loader.py
 """
 Loader for premium features.
 Responsible for initializing and registering premium builders and logic

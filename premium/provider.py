@@ -1,4 +1,4 @@
-# .premium/provider.py
+# premium/provider.py
 from typing import Any
 
 import segno
@@ -6,7 +6,7 @@ import segno
 
 class PremiumProviderImpl:
     """
-    Implementation of the PremiumProvider protocol for the .premium package.
+    Implementation of the PremiumProvider protocol for the premium package.
     Handles logic that must be kept out of the public repo.
     """
 

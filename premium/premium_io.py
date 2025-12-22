@@ -1,4 +1,4 @@
-# .premium/premium_io.py
+# premium/premium_io.py
 """
 Premium I/O handlers for saving QR codes.
 Handles SVG export and other premium file formats.

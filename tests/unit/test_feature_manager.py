@@ -43,17 +43,17 @@ def test_is_premium_active_default_false():
 
 @patch("src.services.feature_manager.Path.exists")
 def test_activate_premium_with_existing_package(mock_exists):
-    """Verify activation succeeds when .premium package exists."""
+    """Verify activation succeeds when premium package exists."""
     # Reset the feature manager state
     fm = FeatureManager()
     fm._premium_active = False
     config.IS_PRO_VERSION = False
 
-    # Simulate .premium package exists
+    # Simulate premium package exists
     mock_exists.return_value = True
 
     # Clear any cached modules
-    modules_to_clear = [k for k in sys.modules.keys() if k.startswith(".premium")]
+    modules_to_clear = [k for k in sys.modules.keys() if k.startswith("premium")]
     for mod in modules_to_clear:
         del sys.modules[mod]
 
@@ -84,11 +84,11 @@ def test_activate_premium_signal_emitted(mock_exists, qtbot):
     fm._premium_active = False
     config.IS_PRO_VERSION = False
 
-    # Simulate .premium package exists
+    # Simulate premium package exists
     mock_exists.return_value = True
 
     # Clear any cached modules
-    modules_to_clear = [k for k in sys.modules.keys() if k.startswith(".premium")]
+    modules_to_clear = [k for k in sys.modules.keys() if k.startswith("premium")]
     for mod in modules_to_clear:
         del sys.modules[mod]
 
