@@ -63,3 +63,9 @@ QR-Studio.spec
 .resources/*.jpg
 .resources/qr2.html
 .resources/LICENSE.txt
+.resources/QRStudio.iss
+
+# --- Restricted / Premium ---
+.premium/
+.admin/
+.installers/
