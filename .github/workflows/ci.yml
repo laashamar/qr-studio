@@ -5,9 +5,15 @@ name: QR Studio CI
 on:
   pull_request:
     branches: [ "main" ]
+  push:
+    branches: [ "main" ]
+
   schedule:
     # Run every Monday at 17:00 CET (16:00 UTC)
     - cron: '0 16 * * 1'
+
+permissions: read-all
+
 
 jobs:
   # --- Stage 1: Quality Assurance ---
@@ -155,7 +161,8 @@ jobs:
         shell: bash
         run: |
           if [ -d "tests/integration" ]; then
-            if [ "${{ runner.os }}" == "Linux" ]; then
+            if [ "${{ runner.os }}" = "Linux" ]; then
+
               xvfb-run -a poetry run pytest tests/integration --no-cov
             else
               poetry run pytest tests/integration --no-cov
@@ -201,7 +208,8 @@ jobs:
         shell: bash
         run: |
           if [ -d "tests/e2e" ]; then
-             if [ "${{ runner.os }}" == "Linux" ]; then
+             if [ "${{ runner.os }}" = "Linux" ]; then
+
               xvfb-run -a poetry run pytest tests/e2e --no-cov
             else
               poetry run pytest tests/e2e --no-cov
