@@ -9,8 +9,8 @@ on:
     branches: [ "main" ]
 
   schedule:
-    # Run every Monday at 17:00 CET (16:00 UTC)
-    - cron: '0 16 * * 1'
+    # Run daily at 00:00 UTC
+    - cron: '0 0 * * *'
 
 permissions: read-all
 
@@ -245,8 +245,8 @@ jobs:
         run: xvfb-run -a poetry run pytest -k "not test_handle_generation_result_scales_large_image"
 
   # --- Stage 4: Scheduled Maintenance ---
-  weekly-update:
-    name: Weekly Dependency Check
+  daily-update:
+    name: Daily Dependency Check
     if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
     env:
